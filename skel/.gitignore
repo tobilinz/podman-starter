@@ -1,0 +1,14 @@
+*
+
+!.config/
+
+!.config/just/
+!.config/just/**
+
+
+!.config/containers/
+!.config/containers/**
+
+!justfile
+
+!.gitignore

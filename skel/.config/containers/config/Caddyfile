@@ -1,0 +1,25 @@
+(tls3) {
+	tls {
+		protocols tls1.3
+	}
+}
+
+(hsts) {
+  header {
+    Strict-Transport-Security "max-age=63072000"
+	}
+}
+
+caddy.server1.{$DOMAIN} {
+	import tls3 
+  import hsts
+
+	respond "Hello World!"
+}
+
+whoami.server1.{$DOMAIN} {
+  import tls3
+  import hsts
+
+  reverse_proxy http://host.containers.internal:49152
+}

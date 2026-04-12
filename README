@@ -1,0 +1,23 @@
+╔══════════════════════════════════════════╗
+║              PODMAN-STARTER              ║
+╚══════════════════════════════════════════╝
+
+TODO: 
+- Installation instructions (from codeberg + add bws-vars.sh)
+- Write program that converts 
+  openssl rand -hex 
+  to a string with a-zA-z0-9 and special 
+  characters to fill up 64 symbols.
+- Implement program with secrets example
+
+Port convention:
+
+Hex  │ Decimal │ Application
+─────┼─────────┼────────────────────────────
+0000 │       0 │ Pasta Networking
+4000 │   16384 │ Essential, Private Services
+6000 │   24576 │ General, Private Services
+9000 │   36864 │ Temporary, Private Services
+a000 │   40960 │ Essential, Public Services
+c000 │   49152 │ General, Public Services
+f000 │   61440 │ Temporary, Public Services

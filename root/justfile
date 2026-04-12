@@ -1,0 +1,56 @@
+set quiet
+
+mod id '.local/share/just/id.just'
+
+default:
+  just --list
+
+[no-cd]
+pmd path='.':
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  rg --files --hidden --glob '!.git/*' {{path}} 2>/dev/null | while read -r file; do
+    if [ -f "$file" ]; then
+      filename=$(basename "$file")
+      extension="${file##*.}"
+
+      if [[ "$extension" == "$file" ]]; then
+        extension=""
+      fi
+
+      echo "### $filename"
+      echo "_${file}_"
+      echo "\`\`\`$extension"
+      cat "$file"
+      echo "\`\`\`"
+      echo ""
+      echo ""
+    fi
+  done 
+
+useradd username:
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  result=$(just id findrange)
+
+  output=""
+  ids=""
+  if [[ "$result" == *$'\n'* ]]; then
+    output="${result%$'\n'*}"
+    ids="${result##*$'\n'}"
+  else
+    output=""
+    ids="$result"
+  fi
+
+  if [ "$output" != "" ]; then
+    echo "$output"
+  fi
+
+  echo "$ids"
+
+  # sudo useradd -m -s /bin/bash '{{username}}'
+  # loginctl enable-linger '{{username}}'
+  # usermod --add-subuids "$ids" --add-subgids "$ids" '{{username}}'

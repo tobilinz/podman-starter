@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SECRET_VALUE=""
+if [ "$1" == "store" ]; then
+  SECRET_VALUE=$(cat)
+fi
+
+VARS_FILE_NAME="bws-vars.sh"
+USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
+[[ -f "$USER_VARS_LOCATION" ]] && source "$USER_VARS_LOCATION" || source "/etc/$VARS_FILE_NAME"
+
+# https://github.com/bitwarden/sdk-sm/releases
+BWS_VERSION=2.0.0
+
+BWS_BIN_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/bws"
+BWS_BIN="$BWS_BIN_DIR/bws"
+
+BWS_BIN_VERSION=""
+if [ -f "$BWS_BIN" ]; then
+  BWS_BIN_VERSION=$($BWS_BIN --version)
+fi
+
+if [ "$BWS_BIN_VERSION" != "bws $BWS_VERSION" ]; then
+  rm -rf "$BWS_BIN_DIR"
+fi
+
+if [ ! -f "$BWS_BIN" ]; then
+  CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+  mkdir -p $CACHE_DIR
+  BWS_ZIP="$CACHE_DIR/bws.zip"
+
+  # https://github.com/bitwarden/sdk-sm/releases
+  wget -q -O "$BWS_ZIP" "https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VERSION}/bws-$(uname -m)-unknown-linux-gnu-${BWS_VERSION}.zip" >/dev/null || (echo "Error: Could not download bws." >&2 && exit 1)
+
+  mkdir -p "$BWS_BIN_DIR"
+  unzip -qq "$BWS_ZIP" -d "$BWS_BIN_DIR" >/dev/null
+  rm -f "$BWS_ZIP"
+fi
+
+case "$1" in
+list)
+  $BWS_BIN secret list | jq -r '.[].key'
+  ;;
+lookup)
+  $BWS_BIN secret list | jq -j --arg key "$SECRET_ID" '.[] | select(.key == $key) | .value'
+  ;;
+store)
+  if [ "$PULL_EXISTING" != 'true' ]; then
+    $BWS_BIN secret create --note "$NOTE" "$SECRET_ID" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
+  fi
+  ;;
+delete)
+  BWS_SECRET_ID=$($BWS_BIN secret list | jq -j --arg key "$SECRET_ID" '.[] | select(.key == $key) | .id')
+  $BWS_BIN secret delete "$BWS_SECRET_ID" >/dev/null || true
+  ;;
+esac
