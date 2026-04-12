@@ -35,8 +35,8 @@ write_files:
       net.ipv6.conf.all.forwarding = 1
 runcmd:
   - |
-    FORGE_URL="https://forgejo.example.com"
-    REPO_PATH="user/repo"
+    FORGE_URL="https://codeberg.org"
+    REPO_PATH="tobilinz/podman-starter"
     
     ZIP_URL=$(curl -s "${FORGE_URL}/api/v1/repos/${REPO_PATH}/releases/latest" | jq -r '.zipball_url')
 
