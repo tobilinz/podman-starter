@@ -52,14 +52,12 @@ runcmd:
 
     cd "$EXTRACTED_LOCATION/*"
 
-    mv ./README /etc/motd
-
-    cp -r ./root/* /root/
-    cp -r ./skel/* /etc/skel/
-
-    install -D -t /usr/local/bin/ ./bws-driver
-    install -m 644 -D -t /usr/local/share/just/ ./just/*
-    install -m 644 -D -t /etc/containers/systemd/users/ ./templates/*
+    install -m 644 -D -t /etc/motd ./README
+    install -m 644 -D -t /root/ ./root/
+    install -m 644 -D -t /etc/skel/ ./skel/
+    install -m 644 -D -t /usr/local/bin/ ./bws-driver
+    install -m 644 -D -t /usr/local/share/just/ ./just
+    install -m 644 -D -t /etc/containers/systemd/users/ ./templates
   - openssl rand -hex 5 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' > /etc/containers/ip
 
 power_state:
