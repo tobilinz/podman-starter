@@ -38,19 +38,24 @@ runcmd:
     FORGE_URL="https://codeberg.org"
     REPO_PATH="tobilinz/podman-starter"
 
-    ZIP_URL=$(curl -s "${FORGE_URL}/api/v1/repos/${REPO_PATH}/releases/latest" | jq -r '.zipball_url')
+    //ZIP_URL=$(curl -s "${FORGE_URL}/api/v1/repos/${REPO_PATH}/releases/latest" | jq -r '.zipball_url')
+
 
     TMP="$(mktemp -d)"
     trap "rm -rf $TMP" EXIT
 
     ZIP_LOCATION="$tmp/latest.zip"
-    curl -L "$ZIP_URL" -o "$ZIP_LOCATION"
+    //curl -L "$ZIP_URL" -o "$ZIP_LOCATION"
 
     EXTRACTED_LOCATION="$tmp/extracted"
-    mkdir -p "$EXTRACTED_LOCATION"
-    unzip "$ZIP_LOCATION" -d "$EXTRACTED_LOCATION"
+    //mkdir -p "$EXTRACTED_LOCATION"
+    //unzip "$ZIP_LOCATION" -d "$EXTRACTED_LOCATION"
 
-    cd "$EXTRACTED_LOCATION/*"
+    cd "$EXTRACTED_LOCATION"
+
+    git clone https://codeberg.org/tobilinz/podman-starter.git
+
+    cd "$EXTRACTED_LOCATION/podman-starter"
 
     install -m 644 -D -t /etc/motd ./README
     install -m 644 -D -t /root/ ./root/
