@@ -2,11 +2,11 @@
 users:
   - name: root
     ssh_authorized_keys:
-      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIFxdZKGn+X1AE83/kSEkEMbIiJ1Pr7Hxq9kSW/kF/fL
+      - <SSH_KEY>
 package_update: true
 package_upgrade: true
 packages:
-  - ripgrep 
+  - ripgrep
   - just
   - jq
   - podman
@@ -37,7 +37,7 @@ runcmd:
   - |
     FORGE_URL="https://codeberg.org"
     REPO_PATH="tobilinz/podman-starter"
-    
+
     ZIP_URL=$(curl -s "${FORGE_URL}/api/v1/repos/${REPO_PATH}/releases/latest" | jq -r '.zipball_url')
 
     TMP="$(mktemp -d)"
@@ -45,13 +45,13 @@ runcmd:
 
     ZIP_LOCATION="$tmp/latest.zip"
     curl -L "$ZIP_URL" -o "$ZIP_LOCATION"
-    
+
     EXTRACTED_LOCATION="$tmp/extracted"
     mkdir -p "$EXTRACTED_LOCATION"
     unzip "$ZIP_LOCATION" -d "$EXTRACTED_LOCATION"
-    
+
     cd "$EXTRACTED_LOCATION/*"
-    
+
     mv ./README /etc/motd
 
     cp -r ./root/* /root/

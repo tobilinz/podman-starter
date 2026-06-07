@@ -1,45 +1,17 @@
-set quiet
-import '.config/just/shared.just'
+import '/usr/local/share/just/shared.just'
 
-podman := require('podman')
-rg := require('rg')
-jq := require('jq')
-
+mod caddy '.local/share/just/id.just'
+mod caddy '/usr/local/share/just/caddy.just'
 mod secret '/usr/local/share/just/secret.just'
 mod quadlet '/usr/local/share/just/quadlet.just'
-mod caddy '/usr/local/share/just/caddy.just'
+mod pmd '/usr/local/share/just/pmd.just'
 
 # [arg(ARG, help="HELP")]
 # [doc(DOC)]
 # [group('lint')]
 
 default:
-  just --list
+    just --list
 
 edit:
-  vim ~/justfile
-
-[no-cd]
-[script]
-pmd path='.':
-  set -euo pipefail
-
-  rg --files --hidden --glob '!.git/*' {{path}} 2>/dev/null | while read -r file; do
-    if [ -f "$file" ]; then
-      filename=$(basename "$file")
-      extension="${file##*.}"
-
-      if [[ "$extension" == "$file" ]]; then
-        extension=""
-      fi
-
-      echo "### $filename"
-      echo "_${file}_"
-      echo "\`\`\`$extension"
-      cat "$file"
-      echo "\`\`\`"
-      echo ""
-      echo ""
-    fi
-  done 
-
+    vim ~/justfile

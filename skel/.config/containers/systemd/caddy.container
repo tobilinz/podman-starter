@@ -16,7 +16,7 @@ Volume=default@caddy-config.volume:/config:Z
 
 EnvironmentFile=%h/.config/containers/env
 
-# Unused, just here as an example
+# Both are unused. They are just here as examples
 Secret=database-key,type=env,target=DATABASE_KEY
 Secret=api-token,type=env,target=API_TOKEN
 
@@ -27,4 +27,3 @@ Restart=on-failure
 EnvironmentFile=/etc/containers/ip
 # Start up with system
 WantedBy=default.target
-

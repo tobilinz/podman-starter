@@ -2,12 +2,12 @@
 ║              PODMAN-STARTER              ║
 ╚══════════════════════════════════════════╝
 
-TODO: 
+Usage Instructions:
+- Replace all <NAME> fields with appropriate values in cloud-config
+- Execute server
+
+TODO:
 - Installation instructions (from codeberg + add bws-vars.sh)
-- Write program that converts 
-  openssl rand -hex 
-  to a string with a-zA-z0-9 and special 
-  characters to fill up 64 symbols.
 - Implement program with secrets example
 
 Port convention:
