@@ -3,8 +3,11 @@ users:
   - name: root
     ssh_authorized_keys:
       - <SSH_KEY>
+
 package_update: true
+
 package_upgrade: true
+
 packages:
   - ripgrep
   - just
@@ -15,6 +18,7 @@ packages:
   - unzip
   - aardvark-dns
   - git
+
 write_files:
   - path: /etc/ssh/sshd_config.d/ssh-hardening.conf
     content: |
@@ -33,37 +37,28 @@ write_files:
       net.ipv4.ip_unprivileged_port_start = 22
       net.ipv4.ip_forward = 1
       net.ipv6.conf.all.forwarding = 1
+
 runcmd:
   - |
-    FORGE_URL="https://codeberg.org"
-    REPO_PATH="tobilinz/podman-starter"
+    REPO_URL="tobilinz/podman-starter"
+    BRANCH="main"
 
-    //ZIP_URL=$(curl -s "${FORGE_URL}/api/v1/repos/${REPO_PATH}/releases/latest" | jq -r '.zipball_url')
+    CLONE="$(mktemp -d)"
+    trap 'rm -rf "$CLONE"' EXIT
+    cd "$CLONE"
 
+    git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
 
-    TMP="$(mktemp -d)"
-    trap "rm -rf $TMP" EXIT
+    cp -f "$CLONE"/README /etc/motd
+    cp -f "$CLONE"/bws-driver /usr/local/bin/
 
-    ZIP_LOCATION="$tmp/latest.zip"
-    //curl -L "$ZIP_URL" -o "$ZIP_LOCATION"
-
-    EXTRACTED_LOCATION="$tmp/extracted"
-    //mkdir -p "$EXTRACTED_LOCATION"
-    //unzip "$ZIP_LOCATION" -d "$EXTRACTED_LOCATION"
-
-    cd "$EXTRACTED_LOCATION"
-
-    git clone https://codeberg.org/tobilinz/podman-starter.git
-
-    cd "$EXTRACTED_LOCATION/podman-starter"
-
-    install -m 644 -D -t /etc/motd ./README
-    install -m 644 -D -t /root/ ./root/
-    install -m 644 -D -t /etc/skel/ ./skel/
-    install -m 644 -D -t /usr/local/bin/ ./bws-driver
-    install -m 644 -D -t /usr/local/share/just/ ./just
-    install -m 644 -D -t /etc/containers/systemd/users/ ./templates
-  - openssl rand -hex 5 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' > /etc/containers/ip
+    rsync --recursive "$CLONE"/root/ /root/
+    rsync --recursive "$CLONE"/skel/ /etc/skel/
+    rsync --recursive "$CLONE"/just/ /usr/local/share/just/
+    rsync --recursive "$CLONE"/templates/ /etc/containers/systemd/users/
+  - |
+    mkdir -p /etc/containers
+    openssl rand -hex 5 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' > /etc/containers/ip
 
 power_state:
   delay: "now"

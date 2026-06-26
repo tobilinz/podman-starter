@@ -26,8 +26,6 @@ useradd username:
       echo "$output"
     fi
 
-    echo "$ids"
-
-    # sudo useradd -m -s /bin/bash '{{ username }}'
-    # loginctl enable-linger '{{ username }}'
-    # usermod --add-subuids "$ids" --add-subgids "$ids" '{{ username }}'
+    useradd -m -s /bin/bash '{{ username }}'
+    loginctl enable-linger '{{ username }}'
+    usermod --add-subuids "$ids" --add-subgids "$ids" '{{ username }}'
