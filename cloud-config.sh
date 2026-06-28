@@ -10,15 +10,20 @@ echo ""
 
 apt-get update -y -qq
 apt-get upgrade -y -qq
+
+# Podman
+apt-get install -y -qq \
+  podman \
+  passt \
+  uidmap \
+  aardvark-dns
+
+# General
 apt-get install -y -qq \
   ripgrep \
   just \
   jq \
-  podman \
-  passt \
-  uidmap \
-  unzip \
-  aardvark-dns \
+  rsync \
   git
 
 echo ""
@@ -84,7 +89,7 @@ rsync --recursive "$CLONE"/just/ /usr/local/share/just/
 rsync --recursive "$CLONE"/templates/ /etc/containers/systemd/users/
 
 mkdir -p /etc/containers
-openssl rand -hex 5 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
+basenc -w 0 --base16 </dev/urandom | head -c 10 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
 
 echo ""
 echo "Done."
