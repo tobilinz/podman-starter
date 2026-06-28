@@ -4,9 +4,13 @@ set -euo pipefail
 # ─────────────────────────────────────────────
 # Package update, upgrade, and installation
 # ─────────────────────────────────────────────
-apt-get update -y
-apt-get upgrade -y
-apt-get install -y \
+echo ""
+echo "Starting package update, upgrade, and installation..."
+echo ""
+
+apt-get update -y -qq
+apt-get upgrade -y -qq
+apt-get install -y -qq \
   ripgrep \
   just \
   jq \
@@ -17,9 +21,17 @@ apt-get install -y \
   aardvark-dns \
   git
 
+echo ""
+echo "Done."
+echo ""
+
 # ─────────────────────────────────────────────
-# Write files
+# File writes
 # ─────────────────────────────────────────────
+echo ""
+echo "Starting file writes..."
+echo ""
+
 mkdir -p /etc/ssh/sshd_config.d
 cat >/etc/ssh/sshd_config.d/ssh-hardening.conf <<'EOF'
 PermitRootLogin prohibit-password
@@ -41,9 +53,17 @@ net.ipv4.ip_forward = 1
 net.ipv6.conf.all.forwarding = 1
 EOF
 
+echo ""
+echo "Done."
+echo ""
+
 # ─────────────────────────────────────────────
-# Run commands
+# Repository installation
 # ─────────────────────────────────────────────
+echo ""
+echo "Starting file writes..."
+echo ""
+
 REPO_URL="tobilinz/podman-starter"
 BRANCH="main"
 
@@ -51,7 +71,9 @@ CLONE="$(mktemp -d)"
 trap 'rm -rf "$CLONE"' EXIT
 cd "$CLONE"
 
-git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
+git clone --branch main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
+# Git 2.49+
+# git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
 
 cp -f "$CLONE"/README /etc/motd
 cp -f "$CLONE"/bws-driver /usr/local/bin/
@@ -64,7 +86,12 @@ rsync --recursive "$CLONE"/templates/ /etc/containers/systemd/users/
 mkdir -p /etc/containers
 openssl rand -hex 5 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
 
+echo ""
+echo "Done."
+echo ""
+
 # ─────────────────────────────────────────────
 # Reboot
 # ─────────────────────────────────────────────
+echo "Rebooting..."
 reboot
