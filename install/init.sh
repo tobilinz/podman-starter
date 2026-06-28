@@ -64,7 +64,7 @@ echo "Starting repository installation..."
 
 REPO_URL="https://codeberg.org/tobilinz/podman-starter"
 BRANCH="main"
-curl -fsSL "$REPO_URL/raw/branch/$BRANCH/install-repository.sh" | bash "$REPO_URL" "$BRANCH"
+curl -fsSL "$REPO_URL/raw/branch/$BRANCH/install/install-repository.sh" | bash "$REPO_URL" "$BRANCH"
 
 echo "Done."
 echo ""
