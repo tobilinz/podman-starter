@@ -2,16 +2,6 @@
 ║              PODMAN-STARTER              ║
 ╚══════════════════════════════════════════╝
 
-Usage Instructions:
-- Replace all <NAME> fields with appropriate values in cloud-config
-- Execute server
-
-TODO:
-- Installation instructions (from codeberg + add bws-vars.sh)
-- Implement program with secrets example
-
-curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/cloud-config.sh | bash
-
 Port convention:
 
 Hex  │ Decimal │ Application
@@ -23,3 +13,4 @@ Hex  │ Decimal │ Application
 a000 │   40960 │ Essential, Public Services
 c000 │   49152 │ General, Public Services
 f000 │   61440 │ Temporary, Public Services
+

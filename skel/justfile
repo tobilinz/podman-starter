@@ -1,7 +1,5 @@
 import '/usr/local/share/just/shared.just'
 
-mod caddy '.local/share/just/id.just'
-mod caddy '/usr/local/share/just/caddy.just'
 mod secret '/usr/local/share/just/secret.just'
 mod quadlet '/usr/local/share/just/quadlet.just'
 mod pmd '/usr/local/share/just/pmd.just'

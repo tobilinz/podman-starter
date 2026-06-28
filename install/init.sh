@@ -4,9 +4,7 @@ set -euo pipefail
 # ─────────────────────────────────────────────
 # Package update, upgrade, and installation
 # ─────────────────────────────────────────────
-echo ""
 echo "Starting package update, upgrade, and installation..."
-echo ""
 
 apt-get update -y -qq
 apt-get upgrade -y -qq
@@ -23,19 +21,17 @@ apt-get install -y -qq \
   ripgrep \
   just \
   jq \
+  unzip \
   rsync \
   git
 
-echo ""
 echo "Done."
 echo ""
 
 # ─────────────────────────────────────────────
 # File writes
 # ─────────────────────────────────────────────
-echo ""
 echo "Starting file writes..."
-echo ""
 
 mkdir -p /etc/ssh/sshd_config.d
 cat >/etc/ssh/sshd_config.d/ssh-hardening.conf <<'EOF'
@@ -58,40 +54,29 @@ net.ipv4.ip_forward = 1
 net.ipv6.conf.all.forwarding = 1
 EOF
 
-echo ""
 echo "Done."
 echo ""
 
 # ─────────────────────────────────────────────
 # Repository installation
 # ─────────────────────────────────────────────
-echo ""
-echo "Starting file writes..."
-echo ""
+echo "Starting repository installation..."
 
-REPO_URL="tobilinz/podman-starter"
+REPO_URL="https://codeberg.org/tobilinz/podman-starter"
 BRANCH="main"
+curl -fsSL "$REPO_URL/raw/branch/$BRANCH/install-repository.sh" | bash "$REPO_URL" "$BRANCH"
 
-CLONE="$(mktemp -d)"
-trap 'rm -rf "$CLONE"' EXIT
-cd "$CLONE"
+echo "Done."
+echo ""
 
-git clone --branch main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
-# Git 2.49+
-# git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
-
-cp -f "$CLONE"/README /etc/motd
-cp -f "$CLONE"/bws-driver /usr/local/bin/
-
-rsync --recursive "$CLONE"/root/ /root/
-rsync --recursive "$CLONE"/skel/ /etc/skel/
-rsync --recursive "$CLONE"/just/ /usr/local/share/just/
-rsync --recursive "$CLONE"/templates/ /etc/containers/systemd/users/
+# ─────────────────────────────────────────────
+# ULA generation
+# ─────────────────────────────────────────────
+echo "Starting ULA generation..."
 
 mkdir -p /etc/containers
 basenc -w 0 --base16 </dev/urandom | head -c 10 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
 
-echo ""
 echo "Done."
 echo ""
 

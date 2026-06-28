@@ -1,0 +1,4 @@
+= TODO
+
+- Installation instructions (from codeberg + add bws-vars.sh)
+- Implement program with secrets example

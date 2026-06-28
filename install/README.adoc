@@ -1,0 +1,9 @@
+= Install
+
+== Command
+
+`curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/cloud-config.sh | bash`
+
+== Cloud Init
+
+See `cloud-init.ymal`

@@ -1,0 +1,5 @@
+= Podman Starter
+
+== Installation
+
+See `/install` directory.

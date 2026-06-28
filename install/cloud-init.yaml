@@ -1,22 +1,20 @@
 #cloud-config
-users:
-  - name: root
-    ssh_authorized_keys:
-      - <SSH_KEY>
-
 package_update: true
 
 package_upgrade: true
 
 packages:
-  - ripgrep
-  - just
-  - jq
+  # Podman
   - podman
   - passt
   - uidmap
-  - unzip
   - aardvark-dns
+  # General
+  - ripgrep
+  - just
+  - jq
+  - unzip
+  - rsync
   - git
 
 write_files:
@@ -47,7 +45,9 @@ runcmd:
     trap 'rm -rf "$CLONE"' EXIT
     cd "$CLONE"
 
-    git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
+    git clone --branch main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
+    # Git 2.49+
+    # git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
 
     cp -f "$CLONE"/README /etc/motd
     cp -f "$CLONE"/bws-driver /usr/local/bin/
@@ -58,7 +58,7 @@ runcmd:
     rsync --recursive "$CLONE"/templates/ /etc/containers/systemd/users/
   - |
     mkdir -p /etc/containers
-    openssl rand -hex 5 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' > /etc/containers/ip
+    basenc -w 0 --base16 </dev/urandom | head -c 10 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
 
 power_state:
   delay: "now"
