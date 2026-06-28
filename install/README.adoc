@@ -2,7 +2,7 @@
 
 == Command
 
-`curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/cloud-config.sh | bash`
+`curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/install/init.sh | bash`
 
 == Cloud Init
 
