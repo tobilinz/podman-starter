@@ -13,9 +13,9 @@ CLONE="$(mktemp -d)"
 trap 'rm -rf "$CLONE"' EXIT
 cd "$CLONE"
 
-git clone --branch "$BRANCH" --depth 1 "$REPO_URL" "$CLONE"
+git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
 # Git 2.49+
-# git clone --revision main --depth 1 https://codeberg.org/tobilinz/podman-starter.git "$CLONE"
+# git clone --revision "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
 
 cp -f "$CLONE"/misc/motd /etc/motd
 cp -f "$CLONE"/misc/bws-driver /usr/local/bin/
