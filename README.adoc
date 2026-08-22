@@ -41,27 +41,6 @@ Just is used to complement existing tools like Podman and SystemD with additiona
 
 Do `just --help` for more info. Different commands are provided for root and non-root users.
 
-[cols="1,1,1"]
-|===
-| Command | Purpose | User
-
-| pmd
-| Print the specified directory contents to the console.
-| all
-
-| useradd
-| Add a new user to the system and set the user up for use with podman and this template.
-| root
-
-| secret 
-| Manage secrets defined in `$HOME/.config/containers/secrets`
-| non-root
-
-| quadlet
-| Manage all containers for the current user.
-| non-root
-|===
-
 ==== Recommended User Directory Structure
 
 It is recommended to use the following directory structure for non-root users that are used to run Podman containers:
@@ -102,6 +81,8 @@ $HOME/
 | `.local/share/just/`
 | Put all custom just commands in here and import them in `$HOME/justfile` using `mod somename '~/.local/share/just/somename.just'`
 |===
+
+See `src/etc/skel.d/podman-starter/` as an example.
 
 ==== Containers
 

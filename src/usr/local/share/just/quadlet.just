@@ -2,46 +2,67 @@ import 'shared.just'
 
 rg := require('rg')
 podman := require('podman')
+this := just_executable() + " -f " + quote(source_file())
 
+# List all commands
 default:
-    just --list quadlet
+    {{ this }} --list quadlet
 
+# Reload SystemD (otherwise changes in files will not be applied)
 reload:
     systemctl --user daemon-reload
 
+# See, what Podman quadlets would be transpiled to
 dry-run: reload
     /usr/lib/systemd/system-generators/podman-system-generator --user --dryrun
 
-analyze service: reload
-    units="$(systemctl --user list-unit-files --type=service '{{ service }}*.service' -q | awk  '{print $1}')"; \
-    [ -z "$units" ] || { echo "Verifying: "; echo $units; systemd-analyze --user --generators=true verify $units; }; \
-    [ -n "$units" ] || echo "No units found."
-
-log name:
-    journalctl --user -eu {{ name }}.service
-
+[arg("service", help="Name of the service to analyze")]
 [script]
-save-log name:
+# Analyze quadlet files of a service for issues
+analyze service: reload
     set -euo pipefail
 
-    LOG_FILE="$HOME/{{ name }}.log"
-    journalctl --user -u {{ name }}.service --output=cat > "$LOG_FILE"
+    units="$(systemctl --user list-unit-files --type=service '{{ service }}*.service' -q | awk  '{print $1}')"
+    
+    if [[ -z "$units" ]]; then
+        echo "Verifying: "
+        echo "$units"
+        systemd-analyze --user --generators=true verify $units
+    else
+        echo "No units found."
+    fi
+
+[arg("service", help="Name of the service to show the logs for")]
+# Follow live logs for a service
+log service:
+    journalctl --user -eu {{ service }}.service
+
+[arg("service", help="Name of the service to save the logs for")]
+[script]
+# Save logs to $HOME
+save-log service:
+    set -euo pipefail
+
+    LOG_FILE="$HOME/{{ service }}.log"
+    journalctl --user -u {{ service }}.service --output=cat > "$LOG_FILE"
     echo "Saved log file to $LOG_FILE"
 
-# [arg("volumes", long, value="false")]
+[arg("volumes", long, value="true", help="Stop volume services as well")]
 [script]
-stop destroy-volumes='false':
+# Stop all container and network services. (And optionally volume services as well). This does not destroy anything
+stop volumes:
     set -euo pipefail
 
-    just quadlet stop-containers
-    just quadlet stop-networks
+    {{ this }} quadlet stop-containers
+    {{ this }} quadlet stop-networks
 
-    if [[ '{{ destroy-volumes }}' == "true" ]]; then
-      just quadlet stop-volumes {{ destroy-volumes }}
+    if [[ '{{ volumes }}' == "true" ]]; then
+      {{ this }} quadlet stop-volumes {{ volumes }}
     fi
 
 [script]
-stop-containers: reload
+# Stop all container services
+stop-containers:
     set -euo pipefail
 
     containers=$({{ podman }} container ls --format "{{{{.Names}}" | {{ rg }} "^systemd-" | sed 's/^systemd-//')
@@ -49,8 +70,10 @@ stop-containers: reload
       systemctl --user stop "${service}.service"
     done
 
+[arg("destroy", help="Destroy networks as well")]
 [script]
-stop-networks destroy='true': reload
+# Stop all network services
+stop-networks destroy='true':
     set -euo pipefail
 
     networks=$({{ podman }} network ls --format "{{{{.Names}}" | {{ rg }} "^systemd-" | sed 's/^systemd-//')
@@ -63,19 +86,18 @@ stop-networks destroy='true': reload
     done
 
 [script]
-stop-volumes destroy='false': reload
+# Stop all volume services
+stop-volumes:
     set -euo pipefail
 
     volumes=$({{ podman }} volume ls --format "{{{{.Names}}" | {{ rg }} "^systemd-" | sed 's/^systemd-//')
     for service in $volumes; do
       systemctl --user stop "${service}.service"
 
-      if [ '{{ destroy }}' == 'true' ]; then
-        {{ podman }} volume rm "$service"
-      fi
     done
 
 [script]
+# List all running Podman services
 list-services: reload
     set -euo pipefail
 
@@ -86,13 +108,13 @@ list-services: reload
     echo -e "Services currently running in podman: "
     echo -e "Containers:\n$containers\nNetworks:\n$networks\nVolumes:\n$volumes"
 
-    echo -e "Services registered by systemd: "
-
 [script]
-restart: reload
+# Restart all Podman services. Only starts services that would autostart anyway again
+restart:
     set -euo pipefail
 
-    just quadlet stop || true
+    {{ this }} quadlet stop || true
+    {{ this }} reload || true
 
     wants_list=$(systemctl --user show -p Wants default.target --value | tr ' ' '\n' | sed 's/\.service$//')
 

@@ -1,11 +1,15 @@
 import '/usr/local/share/just/shared.just'
+import '/usr/local/share/just/pmd.just'
 
+# Manage Podman secrets, the secrets file and Bitwarden
 mod secret '/usr/local/share/just/secret.just'
+
+# Manage SystemD files for Podman quadlets for the current user.
 mod quadlet '/usr/local/share/just/quadlet.just'
-mod pmd '/usr/local/share/just/pmd.just'
 
-# [doc(DOC)]
-# [group('lint')]
+# Caddy container utilities
+mod caddy '.local/share/just/caddy.just'
 
+# List all commands
 default:
     just --list

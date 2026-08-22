@@ -1,14 +1,14 @@
 import '/usr/local/share/just/shared.just'
-
-mod pmd '/usr/local/share/just/pmd.just'
+import '/usr/local/share/just/pmd.just'
 
 slots := data_dir() / 'python' / 'slots.py'
 
-
+# List all commands 
 default:
     just --list
 
 [script]
+# Add a new user to the system and set the user up for use with podman and this template.
 useradd username:
     set -euo pipefail
 

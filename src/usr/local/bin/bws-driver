@@ -10,7 +10,7 @@ VARS_FILE_NAME="bws-vars.sh"
 USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
 [[ -f "$USER_VARS_LOCATION" ]] && source "$USER_VARS_LOCATION" || source "/etc/$VARS_FILE_NAME"
 
-# https://github.com/bitwarden/sdk-sm/releases
+# https://github.com/bitwarden/sdk-sm/releases use 'bws CLI' version
 BWS_VERSION=2.1.0
 
 BWS_BIN_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/bws"
@@ -30,7 +30,7 @@ if [ ! -f "$BWS_BIN" ]; then
   mkdir -p $CACHE_DIR
   BWS_ZIP="$CACHE_DIR/bws.zip"
 
-  # https://github.com/bitwarden/sdk-sm/releases
+  # https://github.com/bitwarden/sdk-sm/releases use 'bws CLI' version
   wget -q -O "$BWS_ZIP" "https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VERSION}/bws-$(uname -m)-unknown-linux-gnu-${BWS_VERSION}.zip" >/dev/null || (echo "Error: Could not download bws." >&2 && exit 1)
 
   mkdir -p "$BWS_BIN_DIR"

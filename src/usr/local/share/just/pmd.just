@@ -4,6 +4,7 @@ rg := require('rg')
 
 [no-cd]
 [script]
+# Print the specified directory contents to the console.
 pmd path='.':
     set -euo pipefail
 

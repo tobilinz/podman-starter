@@ -1,4 +1,4 @@
 = TODO
 
 - Installation instructions (from codeberg + add bws-vars.sh (bitwarden credentials))
-- Document just commands and use newer tags like doc and arg
+- Pre-made templates (+ easy way to export them?)
