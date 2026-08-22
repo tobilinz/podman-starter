@@ -1,0 +1,26 @@
+import '/usr/local/share/just/shared.just'
+
+mod pmd '/usr/local/share/just/pmd.just'
+
+slots := data_dir() / 'python' / 'slots.py'
+
+
+default:
+    just --list
+
+[script]
+useradd username:
+    set -euo pipefail
+
+    id_range=$({{ slots }} find)
+
+    if [[ "$id_range" == '-1' ]]; then
+        echo 'Could not find a valid slot for the subids within the specified range.'
+        exit 1
+    fi
+
+    echo "$id_range"
+
+    useradd -m -s "/bin/bash '{{ username }}'" -k '/etc/skel.d/podman-starter/'
+    loginctl enable-linger '{{ username }}'
+    usermod --add-subuids "$id_range" --add-subgids "$id_range" '{{ username }}'

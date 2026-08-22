@@ -1,5 +1,119 @@
 = Podman Starter
 
+Rootless podman template with ipv6 support.
+
+
+== Features
+
+- script that installs and configures podman and networking for a rootless setup 
+- root user justfile to simplfy adding more user accounts
+- user skeleton with helper just commands and pre-configured podman services (caddy and whoami)
+- bitwarden secrets driver
+- secrets generator
+
+
 == Installation
 
-See `/install` directory.
+This project only supports Debian Linux and its derivatives.
+
+=== Command
+
+`curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/script-init.sh | bash`
+
+=== Cloud Init
+
+See `cloud-init.yaml`
+
+
+== Usage
+
+After Installation, ssh will only be accssible on port `2222`. To connect to the server, use `ssh username@remote_host -p 2222`.
+
+=== Creating New Users
+
+As the root user, run `just useradd <username>`
+
+=== Configuring Podman Services using non Root Users
+
+==== Just
+
+Just is used to complement existing tools like Podman and SystemD with additional helper commands.
+
+Do `just --help` for more info. Different commands are provided for root and non-root users.
+
+[cols="1,1,1"]
+|===
+| Command | Purpose | User
+
+| pmd
+| Print the specified directory contents to the console.
+| all
+
+| useradd
+| Add a new user to the system and set the user up for use with podman and this template.
+| root
+
+| secret 
+| Manage secrets defined in `$HOME/.config/containers/secrets`
+| non-root
+
+| quadlet
+| Manage all containers for the current user.
+| non-root
+|===
+
+==== Recommended User Directory Structure
+
+It is recommended to use the following directory structure for non-root users that are used to run Podman containers:
+
+----
+$HOME/
+├── .config/
+│   └── containers/
+│       ├── env
+│       ├── secrets
+│       └── systemd/
+├── .gitignore
+├── justfile
+└── .local/
+    └── share/
+        └── just/
+----
+
+[cols="1,1"]
+|===
+| File | Purpose
+
+| `containers/`
+| Contains all configuration. Put configuration files used for the containers in here too.
+
+| `env`
+| `KEY=VALUE` file containing environment variables used for containers. Use in systemd files like this: `EnvironmentFile=%h/.config/containers/env`
+
+| `systemd/`
+| Contains all systemd services (services, containers, networks, volumes, ...)
+
+| `.gitignore`
+| If the user should be synced with a git repository, this file contains all files that should be included in the repository.
+
+| `justfile`
+| Main justfile.
+
+| `.local/share/just/`
+| Put all custom just commands in here and import them in `$HOME/justfile` using `mod somename '~/.local/share/just/somename.just'`
+|===
+
+==== Containers
+
+Two templates are provided by default:
+
+[cols="1,1"]
+|===
+| Template | Purpose
+
+| `default@.network`
+| Pre-configured ipv6 network with the appropriate ULA.
+
+| `default@.volume`
+| An empty volume file.
+|===

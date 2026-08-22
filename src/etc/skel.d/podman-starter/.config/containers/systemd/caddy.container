@@ -1,0 +1,44 @@
+[Unit]
+Description=Reverse proxy and web server
+# Limits the server to one restart every 30s if it crashes
+StartLimitBurst=1
+StartLimitIntervalSec=30s
+
+[Container]
+# Image link to pull. Full URL is always required.
+Image=docker.io/library/caddy:2-alpine
+
+# Networking configuration for Caddy.
+# Typically this is much simpler, 
+# but for reverse proxies no network address translation is preferred. 
+# Pasta ensures that.
+Network=pasta:-t,80,-t,443,-u,443,--ipv6-only,--map-guest-addr,${ULA}:0000::1,--dns-forward,${ULA}:0000::2
+# Ensure that `host.containers.internal` points to 
+AddHost=host.containers.internal:${ULA}:0000::1
+
+# Volumes can be defined as links to user files
+Volume=%h/.config/containers/config:/etc/caddy:ro,Z
+Volume=%h/.config/containers/srv:/srv:ro,Z
+
+# Volumes can also be defined in this "isolated" way (They are stored in a different volumes directory). 
+# This uses templates so no extra `.volume` files have to be created.
+Volume=default@caddy-data.volume:/data:Z
+Volume=default@caddy-config.volume:/config:Z
+
+# This is unused. It just serves as an example. 
+# These environment variables will be available in the container.
+EnvironmentFile=%h/.config/containers/env
+
+# Both are unused. They just serve as examples.
+Secret=database-key,type=env,target=DATABASE_KEY
+Secret=api-token,type=env,target=API_TOKEN
+
+[Service]
+# Restart Policy.
+Restart=on-failure
+
+[Install]
+# These environment variables will be available in this file. Here, this is used for ${ULA}.
+EnvironmentFile=/etc/containers/ip
+# Start up with system.
+WantedBy=default.target

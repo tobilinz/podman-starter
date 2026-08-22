@@ -1,4 +1,4 @@
 = TODO
 
-- Installation instructions (from codeberg + add bws-vars.sh)
-- Implement program with secrets example
+- Installation instructions (from codeberg + add bws-vars.sh (bitwarden credentials))
+- Document just commands and use newer tags like doc and arg

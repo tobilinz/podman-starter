@@ -4,12 +4,8 @@ mod secret '/usr/local/share/just/secret.just'
 mod quadlet '/usr/local/share/just/quadlet.just'
 mod pmd '/usr/local/share/just/pmd.just'
 
-# [arg(ARG, help="HELP")]
 # [doc(DOC)]
 # [group('lint')]
 
 default:
     just --list
-
-edit:
-    vim ~/justfile

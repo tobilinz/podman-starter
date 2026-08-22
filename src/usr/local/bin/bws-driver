@@ -11,7 +11,7 @@ USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
 [[ -f "$USER_VARS_LOCATION" ]] && source "$USER_VARS_LOCATION" || source "/etc/$VARS_FILE_NAME"
 
 # https://github.com/bitwarden/sdk-sm/releases
-BWS_VERSION=2.0.0
+BWS_VERSION=2.1.0
 
 BWS_BIN_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/bws"
 BWS_BIN="$BWS_BIN_DIR/bws"

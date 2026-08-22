@@ -38,9 +38,13 @@ write_files:
 
 runcmd:
   - |
-    REPO_URL="https://codeberg.org/tobilinz/podman-starter"
-    BRANCH="main"
-    curl -fsSL "$REPO_URL/raw/branch/$BRANCH/install/install-repository.sh" | bash "$REPO_URL" "$BRANCH"
+    CLONE="$(mktemp -d)"
+    trap 'rm -rf "$CLONE"' EXIT
+    git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
+    # Git 2.49+
+    # git clone --revision "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
+
+    rsync --recursive "$CLONE"/src/ /
   - |
     mkdir -p /etc/containers
     basenc -w 0 --base16 </dev/urandom | head -c 10 | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
