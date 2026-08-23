@@ -47,6 +47,12 @@ Just is used to complement existing tools like Podman and SystemD with additiona
 
 Do `just --help` for more info. Different commands are provided for root and non-root users.
 
+==== Stow
+
+Put all non-private configuration files inside of `$HOME/stow` as if it was `$HOME` itself.
+Them, run `just sync` to create symlinks in the locations of the actual config files.
+This way, all configuration in the stow directory can easily be synced with git.
+
 ==== Recommended User Directory Structure
 
 It is recommended to use the following directory structure for non-root users that are used to run Podman containers:
