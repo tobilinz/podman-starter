@@ -50,7 +50,7 @@ Do `just --help` for more info. Different commands are provided for root and non
 ==== Stow
 
 Put all non-private configuration files inside of `$HOME/stow` as if it was `$HOME` itself.
-Them, run `just sync` to create symlinks in the locations of the actual config files.
+Then, run `just sync` to create symlinks in the locations of the actual config files.
 This way, all configuration in the stow directory can easily be synced with git.
 
 ==== Recommended User Directory Structure
