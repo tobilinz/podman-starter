@@ -21,7 +21,8 @@ apt-get install -y -qq \
   jq \
   unzip \
   rsync \
-  git
+  git \
+  stow
 
 echo "Done."
 echo ""

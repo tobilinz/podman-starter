@@ -1,4 +1,0 @@
-= TODO
-
-- Installation instructions (from codeberg + add bws-vars.sh (bitwarden credentials))
-- Pre-made templates (+ easy way to export them?)

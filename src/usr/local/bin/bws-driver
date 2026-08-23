@@ -6,9 +6,20 @@ if [ "$1" == "store" ]; then
   SECRET_VALUE=$(cat)
 fi
 
-VARS_FILE_NAME="bws-vars.sh"
+VARS_FILE_NAME="bws-vars.env"
 USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
-[[ -f "$USER_VARS_LOCATION" ]] && source "$USER_VARS_LOCATION" || source "/etc/$VARS_FILE_NAME"
+SYSTEM_VARS_LOCATION="/etc/$VARS_FILE_NAME"
+
+if [[ -f "$USER_VARS_LOCATION" ]]; then
+    VARS_LOCATION="$USER_VARS_LOCATION"
+elif [[ -f "$SYSTEM_VARS_LOCATION" ]]; then
+    VARS_LOCATION="$SYSTEM_VARS_LOCATION"
+else
+    echo "Error: BWS config file not found at '$USER_VARS_LOCATION' or '$SYSTEM_VARS_LOCATION'." >&2
+    exit 1
+fi
+
+export $(grep -v '^#' "$VARS_LOCATION" | xargs -d '\n')
 
 # https://github.com/bitwarden/sdk-sm/releases use 'bws CLI' version
 BWS_VERSION=2.1.0
@@ -52,6 +63,6 @@ store)
   ;;
 delete)
   BWS_SECRET_ID=$($BWS_BIN secret list | jq -j --arg key "$SECRET_ID" '.[] | select(.key == $key) | .id')
-  $BWS_BIN secret delete "$BWS_SECRET_ID" >/dev/null || true
+  $BWS_BIN secret delete "$SECRET_ID" >/dev/null || true
   ;;
 esac

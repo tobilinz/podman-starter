@@ -16,6 +16,7 @@ packages:
   - unzip
   - rsync
   - git
+  - stow
 
 write_files:
   - path: /etc/ssh/sshd_config.d/ssh-hardening.conf

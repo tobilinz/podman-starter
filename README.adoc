@@ -31,7 +31,13 @@ After Installation, ssh will only be accssible on port `2222`. To connect to the
 
 === Creating New Users
 
+==== Empty 
+
 As the root user, run `just useradd <username>`
+
+==== From Template
+
+If you have a git repository of the stow directory, you can easily use that as a template using `just useradd_template <username> <git_url>`
 
 === Configuring Podman Services using non Root Users
 
@@ -98,3 +104,19 @@ Two templates are provided by default:
 | `default@.volume`
 | An empty volume file.
 |===
+
+==== Bitwarden Secrets Manager (BWS)
+
+To make use of the BWS Podman driver, you have to put login information to access Bitwarden in an env file.
+
+[source,env]
+----
+BWS_PROJECT_ID=<your_bitwarden_project_id>
+BWS_ACCESS_TOKEN=<your_bitwarden_access_token>
+----
+
+Place that file at one of the following locations (sorted by priority):
+
+. `~/.config/bws-vars.env`
+. `/etc/bws-vars.env`
+
