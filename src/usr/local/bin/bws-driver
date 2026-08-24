@@ -11,12 +11,12 @@ USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
 SYSTEM_VARS_LOCATION="/etc/$VARS_FILE_NAME"
 
 if [[ -f "$USER_VARS_LOCATION" ]]; then
-    VARS_LOCATION="$USER_VARS_LOCATION"
+  VARS_LOCATION="$USER_VARS_LOCATION"
 elif [[ -f "$SYSTEM_VARS_LOCATION" ]]; then
-    VARS_LOCATION="$SYSTEM_VARS_LOCATION"
+  VARS_LOCATION="$SYSTEM_VARS_LOCATION"
 else
-    echo "Error: BWS config file not found at '$USER_VARS_LOCATION' or '$SYSTEM_VARS_LOCATION'." >&2
-    exit 1
+  echo "Error: BWS config file not found at '$USER_VARS_LOCATION' or '$SYSTEM_VARS_LOCATION'." >&2
+  exit 1
 fi
 
 export $(grep -v '^#' "$VARS_LOCATION" | xargs -d '\n')
