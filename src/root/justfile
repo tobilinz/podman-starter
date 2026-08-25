@@ -11,6 +11,10 @@ this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 default:
     {{ this }} --list
 
+# Switch to a different user
+switch username:
+    machinectl shell {{ username }}@
+
 # Add a new user to the system, set them up for use with podman and initialize git and stow
 [script]
 useradd username:
@@ -30,7 +34,7 @@ useradd_template username templateurl branch="":
 
     branch_args=()
     if [[ -n '{{ branch }}' ]]; then
-      branch_args=(--branch '{{ branch }}')
+        branch_args=(--branch '{{ branch }}')
     fi
     user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
     runuser -u username -- git clone "${branch_args[@]}" --depth 1 '{{ templateurl }}.git' "$user_home/stow"
@@ -49,7 +53,7 @@ userinit username:
     user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
 
     if [[ ! -d "$user_home/stow/.git" ]]; then
-      runuser -u '{{ username }}' -- git -C "$user_home/stow" init
+        runuser -u '{{ username }}' -- git -C "$user_home/stow" init
     fi
 
-    runuser -u '{{ username }}' -- {{ just_executable() }} -d "$user_home/stow" sync
+    runuser -u '{{ username }}' -- {{ just_executable() }} --justfile "$user_home/stow" sync

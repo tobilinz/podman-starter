@@ -25,11 +25,11 @@ analyze service: reload
     units="$(systemctl --user list-unit-files --type=service '{{ service }}*.service' -q | awk '{print $1}')"
 
     if [[ -n "$units" ]]; then
-      echo 'Verifying: '
-      echo "$units"
-      systemd-analyze --user --generators=true verify $units
+        echo 'Verifying: '
+        echo "$units"
+        systemd-analyze --user --generators=true verify $units
     else
-      echo 'No units found.'
+        echo 'No units found.'
     fi
 
 # Follow live logs for a service
@@ -50,14 +50,14 @@ save-log service:
 # Stop all container and network services. (And optionally volume services as well). This does not destroy anything
 [arg("volumes", long, value="true", help="Stop volume services as well")]
 [script]
-stop volumes:
+stop volumes="false":
     set -euo pipefail
 
     {{ this }} stop-containers
     {{ this }} stop-networks
 
     if [[ '{{ volumes }}' == 'true' ]]; then
-      {{ this }} stop-volumes
+        {{ this }} stop-volumes
     fi
 
 # Stop all container services
@@ -67,22 +67,22 @@ stop-containers:
 
     containers=$(podman container ls --format '{{{{.Names}}' | rg '^systemd-' | sed 's/^systemd-//')
     for service in $containers; do
-      systemctl --user stop "${service}.service"
+        systemctl --user stop "${service}.service"
     done
 
 # Stop all network services
 [arg("no-destroy", long, value="true", help="Destroy networks as well")]
 [script]
-stop-networks no-destroy='false':
+stop-networks no-destroy="false":
     set -euo pipefail
 
     networks=$(podman network ls --format '{{{{.Names}}' | rg '^systemd-' | sed 's/^systemd-//')
     for service in $networks; do
-      systemctl --user stop "${service}.service"
+        systemctl --user stop "${service}.service"
 
-      if [ '{{ no-destroy }}' != 'true' ]; then
-        podman network rm "$service"
-      fi
+        if [ '{{ no-destroy }}' != 'true' ]; then
+            podman network rm "$service"
+        fi
     done
 
 # Stop all volume services
@@ -92,7 +92,7 @@ stop-volumes:
 
     volumes=$(podman volume ls --format '{{{{.Names}}' | rg '^systemd-' | sed 's/^systemd-//')
     for service in $volumes; do
-      systemctl --user stop "${service}.service"
+        systemctl --user stop "${service}.service"
     done
 
 # List all running Podman services
@@ -119,18 +119,18 @@ restart:
 
     matches=()
     for file_path in '{{ containers / 'systemd' }}'/*; do
-      [ -e "$file_path" ] || continue
-      filename=$(basename "$file_path")
-      filename_no_ext="${filename%.*}"
+        [ -e "$file_path" ] || continue
+        filename=$(basename "$file_path")
+        filename_no_ext="${filename%.*}"
 
-      if echo "$wants_list" | rg -qw "$filename_no_ext"; then
-        matches+=("$filename_no_ext")
-      fi
+        if echo "$wants_list" | rg -qw "$filename_no_ext"; then
+            matches+=("$filename_no_ext")
+        fi
     done
 
     if [ ${#matches[@]} -eq 0 ]; then
-      echo "No files to start found."
+        echo "No files to start found."
     else
-      echo "Starting: $matches"
-      systemctl --user start "${matches[@]}"
+        echo "Starting: $matches"
+        systemctl --user start "${matches[@]}"
     fi

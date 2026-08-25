@@ -21,15 +21,18 @@ apt-get install -y -qq \
 
 # General
 apt-get install -y -qq \
+  vim \
   ripgrep \
   jq \
   unzip \
   rsync \
-  git \
-  stow
+  systemd-container \
+  git
 
 # Temporary until next Debian release
 curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_PRINT_QUIET=1 sh
+UV_TOOL_DIR=/usr/local/share/uv/tools
+UV_TOOL_BIN_DIR=/usr/local/bin
 uv tool install -q rust-just
 
 # Install BWS
@@ -88,9 +91,11 @@ net.ipv4.ip_unprivileged_port_start = 80
 EOF
 
 # ULA generation
-mkdir -p /etc/containers
-basenc -w 0 --base16 </dev/urandom | head -c 10 | tr '[:upper:]' '[:lower:]' | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/containers/ip
-chmod 644 /etc/containers/ip
+mkdir -p /etc/environment.d
+basenc -w 0 --base16 </dev/urandom | head -c 10 | tr '[:upper:]' '[:lower:]' | sed -E 's/(.{2})(.{4})(.{4})/ULA=fd\1:\2:\3/' >/etc/environment.d/10-podman-ula.conf
+
+# Git
+git config --system init.defaultBranch main
 
 echo "Done."
 echo ""

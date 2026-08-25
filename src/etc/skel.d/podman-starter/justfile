@@ -19,7 +19,3 @@ this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 # List all commands
 default:
     {{ this }} --list
-
-# Update symbolic links from with the files in the ~/stow directory.
-sync:
-    stow --no-folding -d '{{ home_directory() }}' -t '{{ home_directory() }}' -R stow

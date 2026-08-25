@@ -29,8 +29,8 @@ ls:
     NORMAL='\033[0m'
 
     if [[ ! -f '{{ secrets_file }}' ]]; then
-      echo "There are no secrets defined for user $USER."
-      exit 0
+        echo "There are no secrets defined for user $USER."
+        exit 0
     fi
 
     echo -e "Secrets for user $USER:"
@@ -39,15 +39,15 @@ ls:
     unset_names=()
 
     while IFS='=' read -r name command || [[ -n "$name" ]]; do
-      [[ -z "$name" || "$name" =~ ^# ]] && continue
-      secret_name="$USER-$name"
+        [[ -z "$name" || "$name" =~ ^# ]] && continue
+        secret_name="$USER-$name"
 
-      if podman secret exists "$secret_name"; then
-        set_names+=("$name")
-        continue
-      fi
+        if podman secret exists "$secret_name"; then
+            set_names+=("$name")
+            continue
+        fi
 
-      unset_names+=("$name")
+        unset_names+=("$name")
     done < '{{ secrets_file }}'
 
     secrets="$(printf "%s, " "${set_names[@]}")"
@@ -99,54 +99,54 @@ init name local="false":
     set -euo pipefail
 
     if [[ ! -f '{{ secrets_file }}' ]]; then
-      echo 'Error: User does not have a secrets file.'
-      exit 1
+        echo 'Error: User does not have a secrets file.'
+        exit 1
     fi
 
     value="$(awk -v target='{{ name }}' -F'=' '$1==target {print $2}' "$secrets_file" | xargs)"
 
     if [[ -z "$value" ]]; then
-      echo "Error: Key '{{ name }}' not found."
-      exit 1
+        echo "Error: Key '{{ name }}' not found."
+        exit 1
     fi
 
     local_flag="$([[ '{{ local }}' == 'true' ]] && echo '--local')"
 
     case "$value" in 
-      'manual')
-        {{ this }} set_manual '{{ name }}' $local_flag
-        ;;
-      'auto')
-        character_count="${value#auto}"
-        character_count="${character_count// /}"
-
-        if [[ ! "$character_count" =~ ^[0-9]*$ ]]; then
-          echo "Error: Invalid character count '$character_count'. Must be a positive integer."
-          exit 1
-        fi
-
-        {{ this }} set_random '{{ name }}' $character_count $local_flag
-        ;;
-      *)
-        echo "To generate {{ name }}, the following command will be executed: $value"
-        read -rp 'Do you want to execute that command? [y/N] ' response
-
-        if [[ "$response" =~ ^[Yy]$ ]]; then
-          {{ this }} set_arbitrary '{{ name }}' "$value" $local_flag
-        else
-          read -rp 'Do you want to set that secret (m)anually, (a)utomatically or (n)ot at all instead? [M/a/n] ' response
-
-          if [[ "$response" =~ ^[Mm]$ ]]; then
+        'manual')
             {{ this }} set_manual '{{ name }}' $local_flag
-          elif [[ "$response" =~ ^[Aa]$ ]]; then
-            read -rp 'How many characters should the secret have? ' response
-            {{ this }} set_random '{{ name }}' "$response" $local_flag
-          else
-            echo 'Invalid choice. Aborting.'
-            exit 1
-          fi
-        fi
-        ;;
+            ;;
+        'auto')
+            character_count="${value#auto}"
+            character_count="${character_count// /}"
+
+            if [[ ! "$character_count" =~ ^[0-9]*$ ]]; then
+                echo "Error: Invalid character count '$character_count'. Must be a positive integer."
+                exit 1
+            fi
+
+            {{ this }} set_random '{{ name }}' $character_count $local_flag
+            ;;
+        *)
+            echo "To generate {{ name }}, the following command will be executed: $value"
+            read -rp 'Do you want to execute that command? [y/N] ' response
+
+            if [[ "$response" =~ ^[Yy]$ ]]; then
+                {{ this }} set_arbitrary '{{ name }}' "$value" $local_flag
+            else
+                read -rp 'Do you want to set that secret (m)anually, (a)utomatically or (n)ot at all instead? [M/a/n] ' response
+
+                if [[ "$response" =~ ^[Mm]$ ]]; then
+                    {{ this }} set_manual '{{ name }}' $local_flag
+                elif [[ "$response" =~ ^[Aa]$ ]]; then
+                    read -rp 'How many characters should the secret have? ' response
+                    {{ this }} set_random '{{ name }}' "$response" $local_flag
+                else
+                    echo 'Invalid choice. Aborting.'
+                    exit 1
+                fi
+            fi
+            ;;
     esac
 
 # Pull secrets from the Bitwarden remote
@@ -163,17 +163,17 @@ set_direct name value local="false" pull="false":
     set -euo pipefail
 
     if [[ '{{ local }}' == 'true' ]]; then
-      driver='file'
-      driver_opts=''
+        driver='file'
+        driver_opts=''
     else
-      driver='shell'
-      driver_opts='list={{ driver }} list,lookup={{ driver }} lookup,store={{ driver }} store,delete={{ driver }} delete'
+        driver='shell'
+        driver_opts='list={{ driver }} list,lookup={{ driver }} lookup,store={{ driver }} store,delete={{ driver }} delete'
     fi
 
     secret_name="$USER-{{ name }}"
     export PULL_EXISTING='{{ pull }}'
     printf '%s' '{{ value }}' | \
     podman secret create \
-      --driver="$driver" \
-      --driver-opts="$driver_opts" \
-      "$secret_name" -
+        --driver="$driver" \
+        --driver-opts="$driver_opts" \
+        "$secret_name" -
