@@ -30,7 +30,6 @@ apt-get install -y -qq \
 
 # Temporary until next Debian release
 curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_PRINT_QUIET=1 sh
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 uv tool install -q rust-just
 
 # Install BWS
