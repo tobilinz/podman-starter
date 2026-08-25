@@ -68,18 +68,18 @@ echo ""
 echo "Starting file writes..."
 
 # SSH configuration
-# mkdir -p /etc/ssh/sshd_config.d
-# cat >/etc/ssh/sshd_config.d/ssh-hardening.conf <<'EOF'
-# PermitRootLogin prohibit-password
-# PasswordAuthentication no
-# Port 2222
-# KbdInteractiveAuthentication no
-# MaxAuthTries 4
-# X11Forwarding no
-# AllowAgentForwarding no
-# AuthorizedKeysFile .ssh/authorized_keys
-# EOF
-# sshd -t
+mkdir -p /etc/ssh/sshd_config.d
+cat >/etc/ssh/sshd_config.d/ssh-hardening.conf <<'EOF'
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+Port 2222
+KbdInteractiveAuthentication no
+MaxAuthTries 4
+X11Forwarding no
+AllowAgentForwarding no
+AuthorizedKeysFile .ssh/authorized_keys
+EOF
+sshd -t
 
 # Sysctl
 mkdir -p /etc/sysctl.d
