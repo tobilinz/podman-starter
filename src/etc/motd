@@ -4,13 +4,13 @@
 
 Port convention:
 
-Hex  │ Decimal │ Application
-─────┼─────────┼────────────────────────────
-0000 │       0 │ Pasta Networking
-4000 │   16384 │ Essential, Private Services
-6000 │   24576 │ General, Private Services
-9000 │   36864 │ Temporary, Private Services
-a000 │   40960 │ Essential, Public Services
-c000 │   49152 │ General, Public Services
-f000 │   61440 │ Temporary, Public Services
+Port / IPv6 Hextet  │ Application
+────────────────────┼────────────────────────────
+               2000 │ Pasta Networking
+               4000 │ Essential, Private Services
+               5000 │ General, Private Services
+               6000 │ Temporary, Private Services
+               7000 │ Essential, Public Services
+               8000 │ General, Public Services
+               9000 │ Temporary, Public Services
 

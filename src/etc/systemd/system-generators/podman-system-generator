@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+
+if [ -f /etc/containers/ip ]; then
+    set -a
+    . /etc/containers/ip
+    set +a
+fi
+
+# Execute the real Podman generator with all arguments passed by systemd
+exec /usr/lib/systemd/system-generators/podman-system-generator "$@"

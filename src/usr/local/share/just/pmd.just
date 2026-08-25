@@ -1,16 +1,14 @@
 import 'shared.just'
 
-rg := require('rg')
-
+# Print the specified directory contents to the console.
 [no-cd]
 [script]
-# Print the specified directory contents to the console.
 pmd path='.':
     set -euo pipefail
 
-    {{ rg }} --files --hidden --glob '!.git/*' {{ path }} 2>/dev/null | while read -r file; do
+    rg --files --hidden --glob '!.git/*' '{{ path }}' 2>/dev/null | while read -r file; do
       if [ -f "$file" ]; then
-        filename=$(basename "$file")
+        filename="${file##*/}"
         extension="${file##*.}"
 
         if [[ "$extension" == "$file" ]]; then
@@ -19,10 +17,10 @@ pmd path='.':
 
         echo "### $filename"
         echo "_${file}_"
-        echo "\`\`\`$extension"
+        echo "```$extension"
         cat "$file"
-        echo "\`\`\`"
-        echo ""
-        echo ""
+        echo '```'
+        echo ''
+        echo ''
       fi
     done

@@ -2,7 +2,3 @@
 Subnet=${ULA}:%i::/64
 IPRange=${ULA}:%i:1::/80
 Gateway=${ULA}:%i::1
-
-[Install]
-EnvironmentFile=/etc/containers/ip
-

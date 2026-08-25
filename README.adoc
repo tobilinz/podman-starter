@@ -18,7 +18,7 @@ This project only supports Debian Linux and its derivatives.
 
 === Command
 
-`curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/script-init.sh | bash`
+`curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/init.sh | bash`
 
 === Cloud Init
 
@@ -29,11 +29,15 @@ See `cloud-init.yaml`
 
 After Installation, ssh will only be accssible on port `2222`. To connect to the server, use `ssh username@remote_host -p 2222`.
 
+Don't forget to unblock port `2222/tcp` from your firewall.
+
 === Creating New Users
 
 ==== Empty 
 
 As the root user, run `just useradd <username>`
+
+This will add a new user with some example containers (caddy and traefik/whoami).
 
 ==== From Template
 

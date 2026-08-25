@@ -1,8 +1,8 @@
 [Container]
 Image=docker.io/traefik/whoami
-PublishPort=49152:80
+PublishPort=9000:80
 # Network access isn't strictly necessary, but otherwise it will use the guest address defined for pasta instead which might be confusing
-Network=default@49152.network
+Network=default@9000.network
 
 [Install]
 # Start up with system

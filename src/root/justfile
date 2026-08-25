@@ -1,51 +1,55 @@
-import '/usr/local/share/just/shared.just'
-import '/usr/local/share/just/pmd.just'
+import? '/usr/local/share/just/shared.just'
+import? '/usr/local/share/just/pmd.just'
 
-slots := data_dir() / 'python' / 'slots.py'
+# For development
+import? '../usr/local/share/just/pmd.just'
+import? '../usr/local/share/just/shared.just'
+
 this := just_executable() + " -f " + quote(source_file())
 
-# List all commands 
+# List all commands
 default:
-    {{ this }} --list
+    '{{ this }}' --list
 
 # Add a new user to the system, set them up for use with podman and initialize git and stow
-useradd username: (useradd_empty username) (userinit username)
+[script]
+useradd username:
+    set -euo pipefail
 
+    useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' '{{ username }}'
+    '{{ this }}' userinit '{{ username }}'
+
+# Add a new user to the system and set the user up for use with podman and the specified template git repository
 [arg("templateurl", help="URL to git clone the template from")]
 [arg("branch", long, help="The git branch to clone (also works with tags)")]
 [script]
-# Add a new user to the system and set the user up for use with podman and the specified template git repository
-useradd_template username templateurl branch="": (useradd_empty username)
+useradd_template username templateurl branch="":
     set -euo pipefail
 
-    su '{{ username }}' -c 'git clone --branch \'{{ branch }}\' --depth 1 \'{{ templateurl }}.git\' "$HOME/stow"'
+    useradd -m -s '/bin/bash' '{{ username }}'
+
+    branch_args=()
+    if [[ -n '{{ branch }}' ]]; then
+      branch_args=(--branch '{{ branch }}')
+    fi
+    user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
+    runuser -u username -- git clone "${branch_args[@]}" --depth 1 '{{ templateurl }}.git' "$user_home/stow"
     # Git 2.49+
     # su '{{ username }}' -c 'git clone --revision \'{{ branch }}\' --depth 1 \'{{ templateurl }}.git\' "$HOME/stow"'
 
-    {{ this }} userinit '{{ username }}'
+    '{{ this }}' userinit '{{ username }}'
 
-[script]
-# Add a new user to the system and set them up for use with podman
-useradd_empty username:
-    set -euo pipefail
-
-    id_range=$({{ slots }} find)
-
-    if [[ "$id_range" == '-1' ]]; then
-        echo 'Could not find a valid slot for the subids within the specified range.'
-        exit 1
-    fi
-
-    echo "$id_range"
-
-    useradd -m -s "/bin/bash '{{ username }}'" -k '/etc/skel.d/podman-starter/'
-    loginctl enable-linger '{{ username }}'
-    usermod --add-subuids "$id_range" --add-subgids "$id_range" '{{ username }}'
-
-[script]
 # Initialize git and stow for a user
+[script]
 userinit username:
     set -euo pipefail
 
-    su '{{ username }}' -c 'git init "$HOME/stow"'
-    su '{{ username }}' -c 'just -f "$HOME/stow/just" sync'
+    loginctl enable-linger '{{ username }}'
+
+    user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
+
+    if [[ ! -d "$user_home/stow/.git" ]]; then
+      runuser -u '{{ username }}' -- git -C "$user_home/stow" init
+    fi
+
+    runuser -u '{{ username }}' -- {{ just_executable() }} -d "$user_home/stow" sync
