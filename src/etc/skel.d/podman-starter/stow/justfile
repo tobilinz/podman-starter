@@ -14,11 +14,11 @@ mod quadlet '/usr/local/share/just/quadlet.just'
 # Caddy container utilities
 mod caddy '.local/share/just/caddy.just'
 
-this := just_executable() + " -f " + quote(source_file())
+this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 
 # List all commands
 default:
-    '{{ this }}' --list
+    {{ this }} --list
 
 # Update symbolic links from with the files in the ~/stow directory.
 sync:

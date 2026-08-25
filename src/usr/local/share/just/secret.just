@@ -1,14 +1,14 @@
 import 'shared.just'
 
 driver := 'test' # require('bws-driver')
-this := just_executable() + " -f " + quote(source_file())
+this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 
 secrets_file := containers / 'secrets'
 
 # List all commands
 [script]
 default:
-    '{{ this }}' --list
+    {{ this }} --list
 
     echo ''
     echo 'Secret files have to be named `secret` and be placed in {{ containers }}.'
@@ -67,7 +67,7 @@ set_manual name local="false":
     set -euo pipefail
 
     read -rsp 'Enter secret (input is hidden): ' secret_value
-    '{{ this }}' set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
+    {{ this }} set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
 
 # Set a secret to a random base64url string automatically
 [arg("name", help="Secret name")]
@@ -78,7 +78,7 @@ set_random name character_count="32" local="false":
     set -euo pipefail
 
     secret_value="$(basenc -w 0 --base64url < /dev/urandom | head -c '{{ character_count }}')"
-    '{{ this }}' set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
+    {{ this }} set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
 
 # Set a secret to stdout of an arbitrary command
 [arg("name", help="Secret name")]
@@ -89,7 +89,7 @@ set_arbitrary name command local="false":
     set -euo pipefail
 
     secret_value="$(bash -c '{{ command }}')"
-    '{{ this }}' set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
+    {{ this }} set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
 
 # Set a secret using its generator function defined in the 'secrets' file
 [arg("name", help="Secret name")]
@@ -114,7 +114,7 @@ init name local="false":
 
     case "$value" in 
       'manual')
-        '{{ this }}' set_manual '{{ name }}' $local_flag
+        {{ this }} set_manual '{{ name }}' $local_flag
         ;;
       'auto')
         character_count="${value#auto}"
@@ -125,22 +125,22 @@ init name local="false":
           exit 1
         fi
 
-        '{{ this }}' set_random '{{ name }}' $character_count $local_flag
+        {{ this }} set_random '{{ name }}' $character_count $local_flag
         ;;
       *)
         echo "To generate {{ name }}, the following command will be executed: $value"
         read -rp 'Do you want to execute that command? [y/N] ' response
 
         if [[ "$response" =~ ^[Yy]$ ]]; then
-          '{{ this }}' set_arbitrary '{{ name }}' "$value" $local_flag
+          {{ this }} set_arbitrary '{{ name }}' "$value" $local_flag
         else
           read -rp 'Do you want to set that secret (m)anually, (a)utomatically or (n)ot at all instead? [M/a/n] ' response
 
           if [[ "$response" =~ ^[Mm]$ ]]; then
-            '{{ this }}' set_manual '{{ name }}' $local_flag
+            {{ this }} set_manual '{{ name }}' $local_flag
           elif [[ "$response" =~ ^[Aa]$ ]]; then
             read -rp 'How many characters should the secret have? ' response
-            '{{ this }}' set_random '{{ name }}' "$response" $local_flag
+            {{ this }} set_random '{{ name }}' "$response" $local_flag
           else
             echo 'Invalid choice. Aborting.'
             exit 1
@@ -151,7 +151,7 @@ init name local="false":
 
 # Pull secrets from the Bitwarden remote
 pull name:
-    '{{ this }}' set_direct '{{ name }}' 'dummy' --pull
+    {{ this }} set_direct '{{ name }}' 'dummy' --pull
 
 # Private recipe to set a secret directly with its name and value
 [arg("name", help="Secret name")]

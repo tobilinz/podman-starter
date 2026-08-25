@@ -3,11 +3,11 @@ import? '/usr/local/share/just/shared.just'
 # For development
 import? '../../../../../../../usr/local/share/just/shared.just'
 
-this := just_executable() + " -f " + quote(source_file())
+this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 
 # List all commands
 default:
-    '{{ this }}' --list caddy
+    {{ this }} --list caddy
 
 # Run a caddy command by spinning up a separate caddy instance
 run *command:

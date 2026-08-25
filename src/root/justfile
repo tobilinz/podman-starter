@@ -5,11 +5,11 @@ import? '/usr/local/share/just/pmd.just'
 import? '../usr/local/share/just/pmd.just'
 import? '../usr/local/share/just/shared.just'
 
-this := just_executable() + " -f " + quote(source_file())
+this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 
 # List all commands
 default:
-    '{{ this }}' --list
+    {{ this }} --list
 
 # Add a new user to the system, set them up for use with podman and initialize git and stow
 [script]
@@ -17,7 +17,7 @@ useradd username:
     set -euo pipefail
 
     useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' '{{ username }}'
-    '{{ this }}' userinit '{{ username }}'
+    {{ this }} userinit '{{ username }}'
 
 # Add a new user to the system and set the user up for use with podman and the specified template git repository
 [arg("templateurl", help="URL to git clone the template from")]
@@ -37,7 +37,7 @@ useradd_template username templateurl branch="":
     # Git 2.49+
     # su '{{ username }}' -c 'git clone --revision \'{{ branch }}\' --depth 1 \'{{ templateurl }}.git\' "$HOME/stow"'
 
-    '{{ this }}' userinit '{{ username }}'
+    {{ this }} userinit '{{ username }}'
 
 # Initialize git and stow for a user
 [script]

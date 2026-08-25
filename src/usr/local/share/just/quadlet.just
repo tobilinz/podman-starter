@@ -2,11 +2,11 @@ import 'shared.just'
 
 podman-system-generator := '/usr/lib/systemd/system-generators/podman-system-generator'
 
-this := just_executable() + " -f " + quote(source_file())
+this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 
 # List all commands
 default:
-    '{{ this }}' --list
+    {{ this }} --list
 
 # Reload SystemD (otherwise changes in files will not be applied)
 reload:
@@ -53,11 +53,11 @@ save-log service:
 stop volumes:
     set -euo pipefail
 
-    '{{ this }}' stop-containers
-    '{{ this }}' stop-networks
+    {{ this }} stop-containers
+    {{ this }} stop-networks
 
     if [[ '{{ volumes }}' == 'true' ]]; then
-      '{{ this }}' stop-volumes
+      {{ this }} stop-volumes
     fi
 
 # Stop all container services
@@ -112,8 +112,8 @@ list-services: reload
 restart:
     set -euo pipefail
 
-    '{{ this }}' stop || true
-    '{{ this }}' reload || true
+    {{ this }} stop || true
+    {{ this }} reload || true
 
     wants_list=$(systemctl --user show -p Wants default.target --value | tr ' ' '\n' | sed 's/\.service$//')
 

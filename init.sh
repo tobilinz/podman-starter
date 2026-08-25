@@ -29,9 +29,9 @@ apt-get install -y -qq \
   stow
 
 # Temporary until next Debian release
-curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_PRINT_QUIET=1 sh
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-uv tool install rust-just
+uv tool install -q rust-just
 
 # Install BWS
 BWS_BIN_DIR="/usr/local/bin"
