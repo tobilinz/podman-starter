@@ -21,7 +21,7 @@ useradd username:
     set -euo pipefail
 
     useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' '{{ username }}'
-    {{ this }} userinit '{{ username }}'
+    loginctl enable-linger '{{ username }}'
 
 # Add a new user to the system and set the user up for use with podman and the specified template git repository
 [arg("templateurl", help="URL to git clone the template from")]
@@ -41,19 +41,4 @@ useradd_template username templateurl branch="":
     # Git 2.49+
     # su '{{ username }}' -c 'git clone --revision \'{{ branch }}\' --depth 1 \'{{ templateurl }}.git\' "$HOME/stow"'
 
-    {{ this }} userinit '{{ username }}'
-
-# Initialize git and stow for a user
-[script]
-userinit username:
-    set -euo pipefail
-
     loginctl enable-linger '{{ username }}'
-
-    user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
-
-    if [[ ! -d "$user_home/stow/.git" ]]; then
-        runuser -u '{{ username }}' -- git -C "$user_home/stow" init
-    fi
-
-    runuser -u '{{ username }}' -- {{ just_executable() }} --justfile "$user_home/stow" sync
