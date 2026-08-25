@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # -------------------------------------------
 # Package update, upgrade, and installation
@@ -26,23 +26,29 @@ apt-get install -y -qq \
   unzip \
   rsync \
   git \
-  stow \
-  cargo # Used to install just since the version in the Debian repos is too old
+  stow
 
 # Temporary until next Debian release
-cargo install --root /usr/local just
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+uv tool install rust-just
 
 # Install BWS
 BWS_BIN_DIR="/usr/local/bin"
 DOWNLOAD_DIR="$(mktemp -d)"
-trap 'rm -rf "$DOWNLOAD_DIR"' EXIT
+trap 'rm -rf "$DOWNLOAD_DIR"' 0
+
 BWS_ZIP="$DOWNLOAD_DIR/bws.zip"
 
 # See https://github.com/bitwarden/sdk-sm/releases (use 'bws CLI')
 DOWNLOAD_LINK='https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip'
-DOWNLOAD_SHA='sha256:ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860'
+DOWNLOAD_SHA='ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860'
 
-wget -q -O "$BWS_ZIP" "$DOWNLOAD_LINK" >/dev/null || (echo "Error: Could not download bws." >&2 && exit 1)
+wget -q -O "$BWS_ZIP" "$DOWNLOAD_LINK" >/dev/null || {
+  echo "Error: Could not download bws." >&2
+  exit 1
+}
+
 echo "$DOWNLOAD_SHA  $BWS_ZIP" | sha256sum -c - >/dev/null || {
   echo "Error: SHA256 checksum mismatch for bws binary!" >&2
   exit 1
@@ -52,6 +58,7 @@ mkdir -p "$BWS_BIN_DIR"
 unzip -qq "$BWS_ZIP" -d "$BWS_BIN_DIR" >/dev/null
 chmod 755 "$BWS_BIN_DIR/bws"
 rm -rf "$DOWNLOAD_DIR"
+trap - 0
 
 echo "Done."
 echo ""
@@ -98,13 +105,13 @@ BRANCH="${BRANCH:-main}"
 REPO_URL="${REPO_URL:-https://codeberg.org/tobilinz/podman-starter}"
 
 CLONE="$(mktemp -d)"
-trap 'rm -rf "$CLONE"' EXIT
-git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
-# Git 2.49+
-# git clone --revision "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
+trap 'rm -rf "$CLONE"' 0
 
+git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
 rsync -a "$CLONE"/src/ /
+
 rm -rf "$CLONE"
+trap - 0
 
 echo "Done."
 echo ""
