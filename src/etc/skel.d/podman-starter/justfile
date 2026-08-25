@@ -2,8 +2,8 @@ import? '/usr/local/share/just/shared.just'
 import? '/usr/local/share/just/pmd.just'
 
 # For development
-import? '../../../../usr/local/share/just/shared.just'
-import? '../../../../usr/local/share/just/pmd.just'
+import? '../../../usr/local/share/just/shared.just'
+import? '../../../usr/local/share/just/pmd.just'
 
 # Manage Podman secrets, the secrets file and Bitwarden
 mod secret '/usr/local/share/just/secret.just'

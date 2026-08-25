@@ -31,10 +31,10 @@ apt-get install -y -qq \
 
 # Temporary until next Debian release
 curl -LsSf https://astral.sh/uv/install.sh |
-  env INSTALLER_PRINT_QUIET=1 UV_UNMANAGED_INSTALL=/usr/local/bin sh
+  env UV_UNMANAGED_INSTALL=/usr/local/bin sh
 UV_TOOL_DIR=/usr/local/share/uv/tools
 UV_TOOL_BIN_DIR=/usr/local/bin
-uv tool install -q rust-just
+uv tool install rust-just
 
 # Install BWS
 BWS_BIN_DIR="/usr/local/bin"
