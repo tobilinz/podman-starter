@@ -27,14 +27,12 @@ apt-get install -y -qq \
   unzip \
   rsync \
   systemd-container \
-  git
+  git \
+  cargo # Temporary until next Debian release
 
 # Temporary until next Debian release
-curl -LsSf https://astral.sh/uv/install.sh |
-  env UV_UNMANAGED_INSTALL=/usr/local/bin sh
-UV_TOOL_DIR=/usr/local/share/uv/tools
-UV_TOOL_BIN_DIR=/usr/local/bin
-uv tool install rust-just
+curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+cargo binstall --no-confirm --root /usr/local just
 
 # Install BWS
 BWS_BIN_DIR="/usr/local/bin"
@@ -126,6 +124,6 @@ echo ""
 # -------------------------------------------
 REBOOT="${REBOOT:-true}"
 if [ "$REBOOT" = "true" ]; then
-  echo "Rebooting..."
-  reboot
+  echo "Rebooting in ten seconds..."
+  shutdown -r +0.2
 fi
