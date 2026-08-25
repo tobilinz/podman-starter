@@ -16,6 +16,12 @@ caddy.server1.{$DOMAIN} {
 
 	respond "Hello World!"
 }
+server1.{$DOMAIN} {
+  import tls3
+  import hsts
+
+  file_server
+}
 
 whoami.server1.{$DOMAIN} {
   import tls3
