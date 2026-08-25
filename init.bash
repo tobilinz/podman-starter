@@ -30,7 +30,7 @@ apt-get install -y -qq \
   cargo # Used to install just since the version in the Debian repos is too old
 
 # Temporary until next Debian release
-cargo binstall --root /usr/local just
+cargo install --root /usr/local just
 
 # Install BWS
 BWS_BIN_DIR="/usr/local/bin"
@@ -74,6 +74,12 @@ AllowAgentForwarding no
 AuthorizedKeysFile .ssh/authorized_keys
 EOF
 sshd -t
+
+# Sysctl
+mkdir -p /etc/sysctl.d
+cat >/etc/sysctl.d/89-rootless-podman.conf <<'EOF'
+net.ipv4.ip_unprivileged_port_start = 80
+EOF
 
 # ULA generation
 mkdir -p /etc/containers

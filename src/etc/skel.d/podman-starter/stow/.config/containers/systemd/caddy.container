@@ -9,12 +9,11 @@ StartLimitIntervalSec=30s
 Image=docker.io/library/caddy:2-alpine
 
 # Networking configuration for Caddy.
-# Typically this is much simpler, 
-# but for reverse proxies no network address translation is preferred. 
+# Typically this is much simpler,
+# but for reverse proxies no network address translation is preferred.
 # Pasta ensures that.
-Network=pasta:-t,2080,-t,2443,-u,2443,--ipv6-only,--map-guest-addr,${ULA}:2000::1,--dns-forward,${ULA}:2000::2
-# Ensure that `host.containers.internal` points to 
-AddHost=host.containers.internal:${ULA}:2000::1
+Network=pasta:-t,80,-t,443,-u,443,--ipv6-only,--map-guest-addr,${ULA}::1,--dns-forward,${ULA}::2
+AddHost=host.containers.internal:${ULA}::1
 
 # Volumes can be defined as links to user files
 Volume=%h/.config/containers/config:/etc/caddy:ro,Z

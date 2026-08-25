@@ -6,7 +6,6 @@ Port convention:
 
 Port / IPv6 Hextet  │ Application
 ────────────────────┼────────────────────────────
-               2000 │ Pasta Networking
                4000 │ Essential, Private Services
                5000 │ General, Private Services
                6000 │ Temporary, Private Services
