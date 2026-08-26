@@ -12,6 +12,10 @@ default:
 reload:
     systemctl --user daemon-reload
 
+# Start a SystemD service
+start service: reload
+    systemctl --user start '{{ service }}'
+
 # See, what Podman quadlets would be transpiled to
 dry-run: reload
     '{{ podman-system-generator }}' --user --dryrun
