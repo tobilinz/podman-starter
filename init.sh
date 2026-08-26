@@ -28,38 +28,65 @@ apt-get install -y -qq \
   rsync \
   systemd-container \
   git \
-  cargo # Temporary until next Debian release
+  wget
+
+INSTALL_BIN_DIR="${INSTALL_BIN_DIR:-/usr/local/bin}"
+
+# install_release_binary <download_link> <download_sha> <binary_name> <extraction_command>
+#
+# The extraction command is eval'd with three variables in scope:
+#   $archive - path to the downloaded file
+#   $dest    - directory to extract into
+#   $binary  - path to the extracted binary. Default: "$dest/$binary_name"
+# Quote it in single quotes at the call site so they expand here, not there.
+install_binary() (
+  download_link="$1"
+  download_sha="$2"
+  binary_name="$3"
+  extraction_command="$4"
+
+  work_dir="$(mktemp -d)"
+  trap 'rm -rf "$work_dir"' EXIT
+  trap 'exit 1' HUP INT TERM
+
+  archive="$work_dir/$binary_name"
+  dest="$work_dir/extracted"
+  binary="$dest/$binary_name"
+  mkdir -p "$dest"
+
+  wget -q --https-only -O "$archive" "$download_link" || {
+    echo "Error: Could not download $binary_name." >&2
+    exit 1
+  }
+
+  echo "$download_sha  $archive" | sha256sum -c - >/dev/null || {
+    echo "Error: SHA256 checksum mismatch for $binary_name!" >&2
+    exit 1
+  }
+
+  eval "$extraction_command" || {
+    echo "Error: Could not extract $binary_name." >&2
+    exit 1
+  }
+
+  mkdir -p "$INSTALL_BIN_DIR"
+  install -m 0755 "$binary" "$INSTALL_BIN_DIR/$binary_name"
+)
 
 # Temporary until next Debian release
-curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
-cargo binstall --no-confirm --root /usr/local just
+install_binary \
+  'https://github.com/casey/just/releases/download/1.58.0/just-1.58.0-x86_64-unknown-linux-musl.tar.gz' \
+  '4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d' \
+  'just' \
+  'tar -xzf "$archive" -C "$dest"'
 
 # Install BWS
-BWS_BIN_DIR="/usr/local/bin"
-DOWNLOAD_DIR="$(mktemp -d)"
-trap 'rm -rf "$DOWNLOAD_DIR"' 0
-
-BWS_ZIP="$DOWNLOAD_DIR/bws.zip"
-
 # See https://github.com/bitwarden/sdk-sm/releases (use 'bws CLI')
-DOWNLOAD_LINK='https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip'
-DOWNLOAD_SHA='ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860'
-
-wget -q -O "$BWS_ZIP" "$DOWNLOAD_LINK" >/dev/null || {
-  echo "Error: Could not download bws." >&2
-  exit 1
-}
-
-echo "$DOWNLOAD_SHA  $BWS_ZIP" | sha256sum -c - >/dev/null || {
-  echo "Error: SHA256 checksum mismatch for bws binary!" >&2
-  exit 1
-}
-
-mkdir -p "$BWS_BIN_DIR"
-unzip -qq "$BWS_ZIP" -d "$BWS_BIN_DIR" >/dev/null
-chmod 755 "$BWS_BIN_DIR/bws"
-rm -rf "$DOWNLOAD_DIR"
-trap - 0
+install_binary \
+  'https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip' \
+  'ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860' \
+  'bws' \
+  'unzip -qq "$archive" -d "$dest"'
 
 echo "Done."
 echo ""
