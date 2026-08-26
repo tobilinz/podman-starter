@@ -3,10 +3,10 @@ import 'shared.just'
 # Print the specified directory contents to the console.
 [no-cd]
 [script]
-pmd path='.':
+pmd $path='.':
     set -euo pipefail
 
-    rg --files --hidden --glob '!.git/*' '{{ path }}' 2>/dev/null | while read -r file; do
+    rg --files --hidden --glob '!.git/*' "$path" 2>/dev/null | while read -r file; do
         if [ -f "$file" ]; then
             filename="${file##*/}"
             extension="${file##*.}"

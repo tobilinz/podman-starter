@@ -1,1 +1,2 @@
-DOMAIN=localhost
+ACME_EMAIL=you@example.comm
+DOMAIN=example.comm

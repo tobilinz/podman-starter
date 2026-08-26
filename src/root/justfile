@@ -5,42 +5,54 @@ import? '/usr/local/share/just/pmd.just'
 import? '../usr/local/share/just/pmd.just'
 import? '../usr/local/share/just/shared.just'
 
-this := "'" + just_executable() + "'" + " -f " + quote(source_file())
+this := quote(just_executable()) + " -f " + quote(source_file())
 
 # List all commands
 default:
     {{ this }} --list
 
 # Switch to a different user
-switch username:
-    machinectl shell {{ username }}@
+switch $username:
+    machinectl shell "$username"@
 
 # Add a new user to the system, set them up for use with podman and initialize git and stow
 [script]
-useradd username:
+useradd $username:
     set -euo pipefail
 
-    useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' '{{ username }}'
-    loginctl enable-linger '{{ username }}'
+    useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' -K HOME_MODE=0700 "$username"
+    loginctl enable-linger "$username"
 
 # Add a new user to the system and set the user up for use with podman and the specified template git repository
 [arg("templateurl", help="URL to git clone the template from")]
-[arg("branch", long, help="The git branch to clone (also works with tags)")]
+[arg("branch", long, help="The git branch, tag or commit to check out")]
 [script]
-useradd_template username templateurl branch="":
+useradd_template $username $templateurl $branch="":
     set -euo pipefail
 
-    useradd -m -s '/bin/bash' '{{ username }}'
+    useradd -m -s '/bin/bash' -K HOME_MODE=0700 "$username"
+    loginctl enable-linger "$username"
 
-    branch_args=()
-    if [[ -n '{{ branch }}' ]]; then
-        branch_args=(--branch '{{ branch }}')
-    fi
-    user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
-    rm -rf "$user_home"
-    mkdir "$user_home"
-    runuser -u '{{ username }}' -- git clone "${branch_args[@]}" --depth 1 '{{ templateurl }}.git' "$user_home"
-    # Git 2.49+
-    # su '{{ username }}' -c 'git clone --revision \'{{ branch }}\' --depth 1 \'{{ templateurl }}.git\' "$HOME/stow"'
+    user_home="$(getent passwd "$username" | cut -d: -f6)"
+    case "$user_home" in
+        /home/?*) ;;
+        *)
+            echo "Refusing to operate on home directory '$user_home'." >&2
+            exit 1
+            ;;
+    esac
+    [[ -d "$user_home" ]] || { echo "Home '$user_home' does not exist." >&2; exit 1; }
 
-    loginctl enable-linger '{{ username }}'
+    runuser -u "$username" -- env \
+        HOME="$user_home" \
+        TEMPLATE_URL="$templateurl" \
+        TEMPLATE_REF="${branch:-HEAD}" \
+        bash -euo pipefail -c '
+            umask 077
+            cd "$HOME"
+            git init -q .
+            git remote add origin "$TEMPLATE_URL"
+            git fetch -q --depth 1 origin "$TEMPLATE_REF"
+            git checkout -f -B main FETCH_HEAD
+        '
+    runuser -u "$username" -- systemctl --user enable --now podman-auto-update.timer

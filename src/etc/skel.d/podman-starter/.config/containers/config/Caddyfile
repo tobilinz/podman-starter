@@ -1,31 +1,38 @@
-(tls3) {
-	tls {
-		protocols tls1.3
-	}
+{
+	email {$ACME_EMAIL}
 }
 
-(hsts) {
+(tls3) {
+  tls {
+    protocols tls1.3
+  }
+}
+
+(security_headers) {
   header {
-    Strict-Transport-Security "max-age=63072000"
-	}
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
 }
 
 caddy.{$DOMAIN} {
-	import tls3 
-  import hsts
+  import tls3 
+  import security_headers 
 
 	respond "Hello World!"
 }
 {$DOMAIN} {
   import tls3
-  import hsts
+  import security_headers 
 
   file_server
 }
 
 whoami.{$DOMAIN} {
   import tls3
-  import hsts
+  import security_headers 
 
   reverse_proxy http://host.containers.internal:9000
 }

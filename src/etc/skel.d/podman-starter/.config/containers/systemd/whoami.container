@@ -4,6 +4,15 @@ PublishPort=9000:80
 # Network access isn't strictly necessary, but otherwise it will use the guest address defined for pasta instead which might be confusing
 Network=whoami.network
 
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+User=65534
+Group=65534
+
 [Install]
 # Start up with system
 WantedBy=default.target
+MemoryMax=64M
+CPUQuota=10%
+TasksMax=32

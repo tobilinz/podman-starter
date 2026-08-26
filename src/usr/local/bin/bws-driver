@@ -35,32 +35,64 @@ podman_secret_name() {
         "${XDG_DATA_HOME:-$HOME/.local/share}/containers/storage/secrets/secrets.json"
 }
 
+select_one() {
+    jq -je --arg key "$1" --arg field "$2" '
+        [ .[] | select(.key == $key) ]
+        | if length > 1 then
+            "bws-driver: \(length) secrets share the key \($key); refusing to guess.\n"
+            | halt_error(2)
+          elif length == 0 then
+            "bws-driver: no secret with the key \($key) in Bitwarden.\n"
+            | halt_error(3)
+          else .[0][$field]
+          end
+    '
+}
+
 case "$COMMAND" in
 list)
-    "$BWS_BIN" secret list | jq -r --arg prefix "$USER--" '.[].key | select(startswith($user))'
+    "$BWS_BIN" secret list |
+        jq -r --arg user "$USER--" '
+            .[].key
+            | select(startswith($user))
+            | ltrimstr($user)
+        '
     ;;
 lookup)
     SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
-    "$BWS_BIN" secret list | jq -je --arg key "$USER--$SECRET_NAME" '.[] | select(.key == $key) | .value'
+    "$BWS_BIN" secret list | select_one "$USER--$SECRET_NAME" value
     ;;
 store)
-    if [ "${PULL_EXISTING:-}" != 'true' ]; then
-        "$BWS_BIN" secret create --note "${NOTE:-}" "$USER--$SECRET_NAME" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
-    else
-        # Check if the secret exists on Bitwarden
-        SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
-        "$BWS_BIN" secret list | jq -je --arg key "$USER--$SECRET_NAME" '.[] | select(.key == $key) | .value'
+    : "${SECRET_NAME:?bws-driver: SECRET_NAME is not set}"
+    KEY="$USER-$SECRET_NAME"
+
+    SECRET_LIST="$("$BWS_BIN" secret list)"
+
+    if [[ "${PULL_EXISTING:-}" == 'true' ]]; then
+        printf '%s' "$SECRET_LIST" | select_one "$KEY" value
+        exit 0
     fi
+
+    existing="$(
+        printf '%s' "$SECRET_LIST" |
+            jq --arg key "$KEY" '[ .[] | select(.key == $key) ] | length'
+    )"
+
+    if ((existing > 0)); then
+        {
+            echo "bws-driver: the key '$KEY' already exists in Bitwarden ($existing match(es))."
+            echo "bws-driver: refusing to create a duplicate."
+            echo "bws-driver: use 'just secret pull $SECRET_NAME' to adopt the existing value,"
+            echo "bws-driver: or delete it in Bitwarden first."
+        } >&2
+        exit 2
+    fi
+
+    "$BWS_BIN" secret create --note "${NOTE:-}" "$KEY" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
     ;;
 delete)
     SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
-    BWS_SECRET_ID=$("$BWS_BIN" secret list | jq -j --arg key "$USER--$SECRET_NAME" '.[] | select(.key == $key) | .id')
-
-    if [[ -z "$BWS_SECRET_ID" || "$BWS_SECRET_ID" == "null" ]]; then
-        echo "Secret does not exist on Bitwarden." >&2
-        exit 1
-    fi
-
+    BWS_SECRET_ID="$("$BWS_BIN" secret list | select_one "$USER--$SECRET_NAME" id)"
     "$BWS_BIN" secret delete "$BWS_SECRET_ID" >/dev/null
     ;;
 esac

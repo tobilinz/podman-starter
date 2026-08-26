@@ -1,8 +1,8 @@
 import 'shared.just'
 
-podman-system-generator := '/usr/lib/systemd/system-generators/podman-system-generator'
+export PODMAN_SYSTEM_GENERATOR := quote('/usr/lib/systemd/system-generators/podman-system-generator')
 
-this := "'" + just_executable() + "'" + " -f " + quote(source_file())
+this := quote(just_executable()) + " -f " + quote(source_file())
 
 # List all commands
 default:
@@ -13,24 +13,24 @@ reload:
     systemctl --user daemon-reload
 
 # Start a SystemD service
-start service: reload
-    systemctl --user start '{{ service }}'
+start $service: reload
+    systemctl --user start "$service"
 
 # Restart a failed service
-reset-failed service:
-    systemctl --user reset-failed '{{ service }}' 
+reset-failed $service:
+    systemctl --user reset-failed "$service"
 
 # See, what Podman quadlets would be transpiled to
 dry-run: reload
-    '{{ podman-system-generator }}' --user --dryrun
+    $PODMAN_SYSTEM_GENERATOR --user --dryrun
 
 # Analyze quadlet files of a service for issues
 [arg("service", help="Name of the service to analyze")]
 [script]
-analyze service: reload
+analyze $service: reload
     set -euo pipefail
 
-    units="$(systemctl --user list-unit-files --type=service '{{ service }}*.service' -q | awk '{print $1}')"
+    units="$(systemctl --user list-unit-files --type=service "$service*.service" -q | awk '{print $1}')"
 
     if [[ -n "$units" ]]; then
         echo 'Verifying: '
@@ -42,29 +42,29 @@ analyze service: reload
 
 # Follow live logs for a service
 [arg("service", help="Name of the service to show the logs for")]
-log service:
-    journalctl --user -eu '{{ service }}.service'
+log $service:
+    journalctl --user -eu "$service.service"
 
 # Save logs to $HOME
 [arg("service", help="Name of the service to save the logs for")]
 [script]
-save-log service:
+save-log $service:
     set -euo pipefail
 
-    LOG_FILE="$HOME/{{ service }}.log"
-    journalctl --user -u '{{ service }}.service' --output=cat > "$LOG_FILE"
+    LOG_FILE="$HOME/$service.log"
+    journalctl --user -u "$service.service" --output=cat > "$LOG_FILE"
     echo "Saved log file to $LOG_FILE"
 
 # Stop all container and network services. (And optionally volume services as well). This does not destroy anything
 [arg("volumes", long, value="true", help="Stop volume services as well")]
 [script]
-stop volumes="false":
+stop $volumes="false":
     set -euo pipefail
 
     {{ this }} stop-containers
     {{ this }} stop-networks
 
-    if [[ '{{ volumes }}' == 'true' ]]; then
+    if [[ "$volumes" == 'true' ]]; then
         {{ this }} stop-volumes
     fi
 
@@ -80,9 +80,9 @@ stop-containers:
     done
 
 # Stop all network services
-[arg("no-destroy", long, value="true", help="Do not destroy networks")]
+[arg("no_destroy", long, value="true", help="Do not destroy networks")]
 [script]
-stop-networks no-destroy="false":
+stop-networks $no_destroy="false":
     set -euo pipefail
 
     networks=$(podman network ls --format '{{{{.Names}}' | sed 's/^systemd-//')
@@ -90,7 +90,7 @@ stop-networks no-destroy="false":
     for service in $networks; do
         systemctl --user stop "${service}.service"
 
-        if [ '{{ no-destroy }}' != 'true' ]; then
+        if [ "$no_destroy" != 'true' ]; then
             podman network rm "$service"
         fi
     done
@@ -129,7 +129,7 @@ restart:
     wants=" $(systemctl --user show -p Wants --value default.target) "
 
     matches=()
-    for file_path in '{{ containers / 'systemd' }}'/*.container; do
+    for file_path in "$CONTAINERS/systemd"/*.container; do
         [ -e "$file_path" ] || continue
         unit="$(basename "$file_path" .container).service"
         [[ $wants == *" $unit "* ]] && matches+=("$unit")
