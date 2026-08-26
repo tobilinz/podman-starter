@@ -1,6 +1,6 @@
 import 'shared.just'
 
-driver := 'test' # require('bws-driver')
+driver := require('bws-driver')
 this := "'" + just_executable() + "'" + " -f " + quote(source_file())
 
 secrets_file := containers / 'secrets'
@@ -40,9 +40,8 @@ ls:
 
     while IFS='=' read -r name command || [[ -n "$name" ]]; do
         [[ -z "$name" || "$name" =~ ^# ]] && continue
-        secret_name="$USER-$name"
 
-        if podman secret exists "$secret_name"; then
+        if podman secret exists "$name"; then
             set_names+=("$name")
             continue
         fi
@@ -56,7 +55,6 @@ ls:
     echo "{{ RED }}- Unset: ${secrets%, }{{ NORMAL }}"
 
     echo ''
-
     echo "Remove set secrets using 'podman secret rm <secret name>'."
 
 # Set a secret manually
@@ -67,7 +65,14 @@ set_manual name local="false":
     set -euo pipefail
 
     read -rsp 'Enter secret (input is hidden): ' secret_value
-    {{ this }} set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
+    echo ""
+
+    local_flag=""
+    if [[ '{{ local }}' == 'true' ]]; then
+        local_flag="--local"
+    fi
+
+    {{ this }} set_direct '{{ name }}' "$secret_value" $local_flag
 
 # Set a secret to a random base64url string automatically
 [arg("name", help="Secret name")]
@@ -77,8 +82,15 @@ set_manual name local="false":
 set_random name character_count="32" local="false":
     set -euo pipefail
 
-    secret_value="$(basenc -w 0 --base64url < /dev/urandom | head -c '{{ character_count }}')"
-    {{ this }} set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
+    # Can't use openssl because it inserts newlines past a certain character count. Those break how podman stores secrets.
+    secret_value="$(head -c '{{ character_count }}' < /dev/urandom | basenc -w 0 --base64url | head -c '{{ character_count }}')"
+
+    local_flag=""
+    if [[ '{{ local }}' == 'true' ]]; then
+        local_flag="--local"
+    fi
+
+    {{ this }} set_direct '{{ name }}' "$secret_value" $local_flag
 
 # Set a secret to stdout of an arbitrary command
 [arg("name", help="Secret name")]
@@ -89,7 +101,13 @@ set_arbitrary name command local="false":
     set -euo pipefail
 
     secret_value="$(bash -c '{{ command }}')"
-    {{ this }} set_direct '{{ name }}' "$secret_value" $([[ '{{ local }}' == 'true' ]] && echo '--local')
+
+    local_flag=""
+    if [[ '{{ local }}' == 'true' ]]; then
+        local_flag="--local"
+    fi
+
+    {{ this }} set_direct '{{ name }}' "$secret_value" $local_flag
 
 # Set a secret using its generator function defined in the 'secrets' file
 [arg("name", help="Secret name")]
@@ -98,26 +116,51 @@ set_arbitrary name command local="false":
 init name local="false":
     set -euo pipefail
 
-    if [[ ! -f '{{ secrets_file }}' ]]; then
-        echo 'Error: User does not have a secrets file.'
+    if [[ ! -r '{{ secrets_file }}' ]]; then
+        echo 'Error: User does not have a readable secrets file.'
         exit 1
     fi
 
-    value="$(awk -v target='{{ name }}' -F'=' '$1==target {print $2}' "$secrets_file" | xargs)"
+    line_number=0
+    value=""
+    while IFS= read -r line || [ -n "$line" ]; do
+        ((++line_number))
+
+        if [[ "$line" == \#* ]]; then
+            continue
+        fi
+
+        if [[ "$line" != *"="* ]]; then
+            echo "Error: Malformed line at line $line_number: '$line'" >&2
+            echo "Each line has to be of the following format: name=value" >&2
+            exit 1
+        fi
+
+        name="${line%%=*}"
+        command="${line#*=}"
+
+        if [[ "$name" == '{{ name }}' ]]; then
+            value="$command"
+            break
+        fi
+    done < '{{ secrets_file }}'
 
     if [[ -z "$value" ]]; then
-        echo "Error: Key '{{ name }}' not found."
+        echo "Error: Key '{{ name }}' not found in secrets file."
         exit 1
     fi
 
-    local_flag="$([[ '{{ local }}' == 'true' ]] && echo '--local')"
+    local_flag=""
+    if [[ '{{ local }}' == 'true' ]]; then
+        local_flag="--local"
+    fi
 
     case "$value" in 
         'manual')
             {{ this }} set_manual '{{ name }}' $local_flag
             ;;
-        'auto')
-            character_count="${value#auto}"
+        'random '*)
+            character_count="${value#random}"
             character_count="${character_count// /}"
 
             if [[ ! "$character_count" =~ ^[0-9]*$ ]]; then
@@ -134,11 +177,11 @@ init name local="false":
             if [[ "$response" =~ ^[Yy]$ ]]; then
                 {{ this }} set_arbitrary '{{ name }}' "$value" $local_flag
             else
-                read -rp 'Do you want to set that secret (m)anually, (a)utomatically or (n)ot at all instead? [M/a/n] ' response
+                read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/a/n] ' response
 
                 if [[ "$response" =~ ^[Mm]$ ]]; then
                     {{ this }} set_manual '{{ name }}' $local_flag
-                elif [[ "$response" =~ ^[Aa]$ ]]; then
+                elif [[ "$response" =~ ^[Rr]$ ]]; then
                     read -rp 'How many characters should the secret have? ' response
                     {{ this }} set_random '{{ name }}' "$response" $local_flag
                 else
@@ -170,10 +213,10 @@ set_direct name value local="false" pull="false":
         driver_opts='list={{ driver }} list,lookup={{ driver }} lookup,store={{ driver }} store,delete={{ driver }} delete'
     fi
 
-    secret_name="$USER-{{ name }}"
+    export SECRET_NAME="{{ name }}"
     export PULL_EXISTING='{{ pull }}'
     printf '%s' '{{ value }}' | \
     podman secret create \
         --driver="$driver" \
         --driver-opts="$driver_opts" \
-        "$secret_name" -
+        "$SECRET_NAME" -

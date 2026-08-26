@@ -37,7 +37,9 @@ useradd_template username templateurl branch="":
         branch_args=(--branch '{{ branch }}')
     fi
     user_home="$(getent passwd '{{ username }}' | cut -d: -f6)"
-    runuser -u username -- git clone "${branch_args[@]}" --depth 1 '{{ templateurl }}.git' "$user_home/stow"
+    rm -rf "$user_home"
+    mkdir "$user_home"
+    runuser -u '{{ username }}' -- git clone "${branch_args[@]}" --depth 1 '{{ templateurl }}.git' "$user_home"
     # Git 2.49+
     # su '{{ username }}' -c 'git clone --revision \'{{ branch }}\' --depth 1 \'{{ templateurl }}.git\' "$HOME/stow"'
 

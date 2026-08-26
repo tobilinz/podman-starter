@@ -1,12 +1,11 @@
-# IMPORTANT, before running 'just quadlet start caddy':
-# - remove the 'Secret' statements below 
-# - set your domain the in environment file
+# IMPORTANT: 
+# Before running 'just quadlet start caddy' set your domain the in environment file
 
 [Unit]
 Description=Reverse proxy and web server
 # Limits the server to one restart every five seconds if it crashes
-StartLimitBurst=1
-StartLimitIntervalSec=5s
+StartLimitBurst=3
+StartLimitIntervalSec=30s
 
 [Container]
 # Image link to pull. Full URL is always required.
@@ -32,12 +31,13 @@ Volume=caddy-config.volume:/config:Z
 EnvironmentFile=%h/.config/containers/env
 
 # Both are unused. They just serve as examples.
-Secret=database-key,type=env,target=DATABASE_KEY
-Secret=api-token,type=env,target=API_TOKEN
+# Secret=database-key,type=env,target=DATABASE_KEY
+# Secret=api-token,type=env,target=API_TOKEN
 
 [Service]
 # Restart Policy.
 Restart=on-failure
+RestartSec=5s
 
 [Install]
 # Start up with system.

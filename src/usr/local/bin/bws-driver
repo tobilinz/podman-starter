@@ -5,7 +5,7 @@ COMMAND="${1:-}"
 SECRET_VALUE=""
 
 if [[ "$COMMAND" == "store" ]]; then
-  SECRET_VALUE=$(cat)
+    SECRET_VALUE=$(cat)
 fi
 
 VARS_FILE_NAME="bws-vars.env"
@@ -13,15 +13,23 @@ USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
 SYSTEM_VARS_LOCATION="/etc/$VARS_FILE_NAME"
 
 if [[ -f "$USER_VARS_LOCATION" ]]; then
-  VARS_LOCATION="$USER_VARS_LOCATION"
+    VARS_LOCATION="$USER_VARS_LOCATION"
 elif [[ -f "$SYSTEM_VARS_LOCATION" ]]; then
-  VARS_LOCATION="$SYSTEM_VARS_LOCATION"
+    VARS_LOCATION="$SYSTEM_VARS_LOCATION"
 else
-  echo "Error: BWS config file not found at '$USER_VARS_LOCATION' or '$SYSTEM_VARS_LOCATION'." >&2
-  exit 1
+    echo "Error: BWS config file not found at '$USER_VARS_LOCATION' or '$SYSTEM_VARS_LOCATION'." >&2
+    exit 1
 fi
 
-export $(grep -v '^#' "$VARS_LOCATION" | xargs -d '\n')
+mode=$(stat -Lc '%a' "$VARS_LOCATION")
+if [ "$((0$mode & 0077))" -ne 0 ]; then
+    echo "Error: $VARS_LOCATION is group/world readable ($mode). chmod 0600." >&2
+    exit 1
+fi
+
+set -a
+. "$VARS_LOCATION"
+set +a
 
 : "${BWS_PROJECT_ID:?BWS_PROJECT_ID is not set in $VARS_LOCATION}"
 : "${BWS_ACCESS_TOKEN:?BWS_ACCESS_TOKEN is not set in $VARS_LOCATION}"
@@ -30,21 +38,30 @@ BWS_BIN="/usr/local/bin/bws"
 
 case "$COMMAND" in
 list)
-  "$BWS_BIN" secret list | jq -r '.[].key'
-  ;;
+    "$BWS_BIN" secret list | jq -r --arg prefix "$USER-" '.[].key | select(startswith($user))'
+    ;;
 lookup)
-  "$BWS_BIN" secret list | jq -j --arg key "$SECRET_ID" '.[] | select(.key == $key) | .value'
-  ;;
+    SECRET_NAME="$(podman secret inspect "$SECRET_ID" | jq -j '.[0].Spec.Name')"
+    "$BWS_BIN" secret list | jq -je --arg key "$USER-$SECRET_NAME" '.[] | select(.key == $key) | .value'
+    ;;
 store)
-  # TODO: see, if stdin can be used
-  if [ "${PULL_EXISTING:-}" != 'true' ]; then
-    "$BWS_BIN" secret create --note "${NOTE:-}" "$SECRET_ID" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
-  fi
-  ;;
+    if [ "${PULL_EXISTING:-}" != 'true' ]; then
+        "$BWS_BIN" secret create --note "${NOTE:-}" "$USER-$SECRET_NAME" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
+    else
+        # Check if the secret exists on Bitwarden
+        SECRET_NAME="$(podman secret inspect "$SECRET_ID" | jq -j '.[0].Spec.Name')"
+        "$BWS_BIN" secret list | jq -je --arg key "$USER-$SECRET_NAME" '.[] | select(.key == $key) | .value'
+    fi
+    ;;
 delete)
-  BWS_SECRET_ID=$("$BWS_BIN" secret list | jq -j --arg key "$SECRET_ID" '.[] | select(.key == $key) | .id')
-  if [[ -n "$BWS_SECRET_ID" && "$BWS_SECRET_ID" != "null" ]]; then
+    SECRET_NAME="$(podman secret inspect "$SECRET_ID" | jq -j '.[0].Spec.Name')"
+    BWS_SECRET_ID=$("$BWS_BIN" secret list | jq -j --arg key "$USER-$SECRET_NAME" '.[] | select(.key == $key) | .id')
+
+    if [[ -z "$BWS_SECRET_ID" || "$BWS_SECRET_ID" == "null" ]]; then
+        echo "Secret does not exist on Bitwarden." >&2
+        exit 1
+    fi
+
     "$BWS_BIN" secret delete "$BWS_SECRET_ID" >/dev/null
-  fi
-  ;;
+    ;;
 esac

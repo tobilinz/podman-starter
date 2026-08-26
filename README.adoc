@@ -6,7 +6,7 @@ Rootless podman template with ipv6 support.
 == Features
 
 - script that installs and configures podman and networking for a rootless setup 
-- root user justfile to simplfy adding more user accounts
+- root user justfile to simplify adding more user accounts
 - user skeleton with helper just commands and pre-configured podman services (caddy and whoami)
 - bitwarden secrets driver
 - secrets generator
@@ -20,14 +20,9 @@ This project only supports Debian Linux and its derivatives.
 
 `curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/init.sh | sh`
 
-=== Cloud Init
-
-See `cloud-init.yaml`
-
-
 == Usage
 
-After Installation, ssh will only be accssible on port `2222`. To connect to the server, use `ssh username@remote_host -p 2222`.
+After Installation, ssh will only be accessible on port `2222`. To connect to the server, use `ssh username@remote_host -p 2222`.
 
 Don't forget to unblock port `2222/tcp` from your firewall.
 
@@ -89,7 +84,7 @@ $HOME/
 | Main justfile.
 
 | `.local/share/just/`
-| Put all custom just commands in here and import them in `$HOME/justfile` using `mod somename '~/.local/share/just/somename.just'`
+| Put all custom just commands in here and import them in `$HOME/justfile` using `mod somename '.local/share/just/somename.just'`
 |===
 
 See `src/etc/skel.d/podman-starter/` as an example.
@@ -109,3 +104,4 @@ Place that file at one of the following locations (sorted by priority):
 . `~/.config/bws-vars.env`
 . `/etc/bws-vars.env`
 
+Also, set the permissions of that file to `600`
