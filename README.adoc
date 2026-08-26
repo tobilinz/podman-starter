@@ -94,21 +94,6 @@ $HOME/
 
 See `src/etc/skel.d/podman-starter/` as an example.
 
-==== Containers
-
-Two templates are provided by default:
-
-[cols="1,1"]
-|===
-| Template | Purpose
-
-| `default@.network`
-| Pre-configured ipv6 network with the appropriate ULA.
-
-| `default@.volume`
-| An empty volume file.
-|===
-
 ==== Bitwarden Secrets Manager (BWS)
 
 To make use of the BWS Podman driver, you have to put login information to access Bitwarden in an env file.

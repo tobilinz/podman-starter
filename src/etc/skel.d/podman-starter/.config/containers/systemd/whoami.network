@@ -1,0 +1,4 @@
+[Network]
+Subnet=${ULA}:9000::/64
+IPRange=${ULA}:9000:1::/80
+Gateway=${ULA}:9000::1
