@@ -21,12 +21,6 @@ else
     exit 1
 fi
 
-mode=$(stat -Lc '%a' "$VARS_LOCATION")
-if [ "$((0$mode & 0077))" -ne 0 ]; then
-    echo "Error: $VARS_LOCATION is group/world readable ($mode). chmod 0600." >&2
-    exit 1
-fi
-
 set -a
 . "$VARS_LOCATION"
 set +a
@@ -36,26 +30,31 @@ set +a
 
 BWS_BIN="/usr/local/bin/bws"
 
+podman_secret_name() {
+    jq -je --arg id "$1" '.idToName[$id] // empty' \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/containers/storage/secrets/secrets.json"
+}
+
 case "$COMMAND" in
 list)
-    "$BWS_BIN" secret list | jq -r --arg prefix "$USER-" '.[].key | select(startswith($user))'
+    "$BWS_BIN" secret list | jq -r --arg prefix "$USER--" '.[].key | select(startswith($user))'
     ;;
 lookup)
-    SECRET_NAME="$(podman secret inspect "$SECRET_ID" | jq -j '.[0].Spec.Name')"
-    "$BWS_BIN" secret list | jq -je --arg key "$USER-$SECRET_NAME" '.[] | select(.key == $key) | .value'
+    SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
+    "$BWS_BIN" secret list | jq -je --arg key "$USER--$SECRET_NAME" '.[] | select(.key == $key) | .value'
     ;;
 store)
     if [ "${PULL_EXISTING:-}" != 'true' ]; then
-        "$BWS_BIN" secret create --note "${NOTE:-}" "$USER-$SECRET_NAME" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
+        "$BWS_BIN" secret create --note "${NOTE:-}" "$USER--$SECRET_NAME" "$SECRET_VALUE" "$BWS_PROJECT_ID" >/dev/null
     else
         # Check if the secret exists on Bitwarden
-        SECRET_NAME="$(podman secret inspect "$SECRET_ID" | jq -j '.[0].Spec.Name')"
-        "$BWS_BIN" secret list | jq -je --arg key "$USER-$SECRET_NAME" '.[] | select(.key == $key) | .value'
+        SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
+        "$BWS_BIN" secret list | jq -je --arg key "$USER--$SECRET_NAME" '.[] | select(.key == $key) | .value'
     fi
     ;;
 delete)
-    SECRET_NAME="$(podman secret inspect "$SECRET_ID" | jq -j '.[0].Spec.Name')"
-    BWS_SECRET_ID=$("$BWS_BIN" secret list | jq -j --arg key "$USER-$SECRET_NAME" '.[] | select(.key == $key) | .id')
+    SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
+    BWS_SECRET_ID=$("$BWS_BIN" secret list | jq -j --arg key "$USER--$SECRET_NAME" '.[] | select(.key == $key) | .id')
 
     if [[ -z "$BWS_SECRET_ID" || "$BWS_SECRET_ID" == "null" ]]; then
         echo "Secret does not exist on Bitwarden." >&2

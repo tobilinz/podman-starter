@@ -103,5 +103,3 @@ Place that file at one of the following locations (sorted by priority):
 
 . `~/.config/bws-vars.env`
 . `/etc/bws-vars.env`
-
-Also, set the permissions of that file to `600`

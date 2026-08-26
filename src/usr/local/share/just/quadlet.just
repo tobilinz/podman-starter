@@ -17,7 +17,7 @@ start service: reload
     systemctl --user start '{{ service }}'
 
 # Restart a failed service
-reset-faileda service:
+reset-failed service:
     systemctl --user reset-failed '{{ service }}' 
 
 # See, what Podman quadlets would be transpiled to

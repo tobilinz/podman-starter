@@ -177,7 +177,7 @@ init name local="false":
             if [[ "$response" =~ ^[Yy]$ ]]; then
                 {{ this }} set_arbitrary '{{ name }}' "$value" $local_flag
             else
-                read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/a/n] ' response
+                read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/r/n] ' response
 
                 if [[ "$response" =~ ^[Mm]$ ]]; then
                     {{ this }} set_manual '{{ name }}' $local_flag

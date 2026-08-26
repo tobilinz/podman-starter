@@ -10,20 +10,20 @@
 	}
 }
 
-caddy.server1.{$DOMAIN} {
+caddy.{$DOMAIN} {
 	import tls3 
   import hsts
 
 	respond "Hello World!"
 }
-server1.{$DOMAIN} {
+{$DOMAIN} {
   import tls3
   import hsts
 
   file_server
 }
 
-whoami.server1.{$DOMAIN} {
+whoami.{$DOMAIN} {
   import tls3
   import hsts
 
