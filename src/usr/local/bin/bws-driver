@@ -64,7 +64,7 @@ lookup)
     ;;
 store)
     : "${SECRET_NAME:?bws-driver: SECRET_NAME is not set}"
-    KEY="$USER-$SECRET_NAME"
+    KEY="$USER--$SECRET_NAME"
 
     SECRET_LIST="$("$BWS_BIN" secret list)"
 

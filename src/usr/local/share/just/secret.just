@@ -47,7 +47,7 @@ ls:
         fi
 
         unset_names+=("$name")
-    done < "§SECRETS_FILE"
+    done < "$SECRETS_FILE"
 
     secrets="$(printf "%s, " "${set_names[@]}")"
     echo "{{ GREEN }}- Set  : ${secrets%, }{{ NORMAL }}"
@@ -72,7 +72,7 @@ set_manual $name $local="false":
         local_flag=(--local)
     fi
 
-    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "$secret_value" "${local_flag[@]}"
+    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "${local_flag[@]}"
 
 # Set a secret to a random base64url string automatically
 [arg("name", help="Secret name")]
@@ -90,7 +90,7 @@ set_random $name $character_count="32" $local="false":
         local_flag=(--local)
     fi
 
-    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "$secret_value" "${local_flag[@]}"
+    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "${local_flag[@]}"
 
 # Set a secret to stdout of an arbitrary command
 [arg("name", help="Secret name")]
@@ -107,7 +107,7 @@ set_arbitrary $name $command $local="false":
         local_flag=(--local)
     fi
 
-    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "$secret_value" "${local_flag[@]}"
+    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "${local_flag[@]}"
 
 # Set a secret using its generator function defined in the 'secrets' file
 [arg("name", help="Secret name")]
@@ -153,12 +153,12 @@ init $name $local="false":
         local_flag=(--local)
     fi
 
-    case "$value" in 
+    case "$command" in 
         'manual')
             {{ this }} set_manual "$name" "${local_flag[@]}"
             ;;
         'random'*)
-            character_count="${value#random}"
+            character_count="${command#random}"
             character_count="${character_count// /}"
 
             if [[ ! "$character_count" =~ ^[0-9]*$ ]]; then
@@ -169,11 +169,11 @@ init $name $local="false":
             {{ this }} set_random "$name" $character_count "${local_flag[@]}"
             ;;
         *)
-            echo "To generate {{ name }}, the following command will be executed: $value"
+            echo "To generate {{ name }}, the following command will be executed: $command"
             read -rp 'Do you want to execute that command? [y/N] ' response
 
             if [[ "$response" =~ ^[Yy]$ ]]; then
-                {{ this }} set_arbitrary "$name" "$value" "${local_flag[@]}"
+                {{ this }} set_arbitrary "$name" "$command" "${local_flag[@]}"
             else
                 read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/r/n] ' response
 
@@ -211,7 +211,7 @@ set_direct $name $local="false" $pull="false":
         driver_opts="list=$DRIVER_FILE list,lookup=$DRIVER_FILE lookup,store=$DRIVER_FILE store,delete=$DRIVER_FILE delete"
     fi
 
-    export PULL_EXISTING="$PULL"
+    export PULL_EXISTING="$pull"
     export SECRET_NAME="$name"
 
     podman secret create \
