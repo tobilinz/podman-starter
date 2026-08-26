@@ -151,6 +151,6 @@ echo ""
 # -------------------------------------------
 REBOOT="${REBOOT:-true}"
 if [ "$REBOOT" = "true" ]; then
-  echo "Rebooting in ten seconds..."
-  shutdown -r +0.2
+  echo "Rebooting in one minute..."
+  shutdown -r +1
 fi
