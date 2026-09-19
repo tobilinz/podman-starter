@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Read simple KEY = VALUE files."""
+import os
+import sys
+
+
+def err(msg: str) -> None:
+    print(msg, file=sys.stderr)
+
+def strip_inline_comment(line: str) -> str:
+    """Remove # comment unless inside single/double quotes.
+    A # starts a comment only if at start of string or preceded by whitespace.
+    """
+    in_single = False
+    in_double = False
+    escaped = False
+    for i, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if ch == '\\':
+            if in_single or in_double:
+                escaped = True
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            continue
+        if ch == '#' and not in_single and not in_double:
+            if i == 0 or line[i-1].isspace():
+                return line[:i]
+    return line
+
+def parse_kv_file(path: str) -> dict:
+    data = {}
+    with open(path, 'r', encoding='utf-8') as f:
+        for lineno, raw in enumerate(f, start=1):
+            stripped = raw.strip()
+            if not stripped:
+                continue
+            if stripped.startswith('#'):
+                continue
+            no_comment = strip_inline_comment(raw).strip()
+            if not no_comment:
+                continue
+            if '=' not in no_comment:
+                raise ValueError(f"{path}:{lineno}: missing '=' in line: {raw.strip()!r}")
+            key, value = no_comment.split('=', 1)
+            key = key.strip()
+            value = value.strip()
+            if not key:
+                raise ValueError(f"{path}:{lineno}: empty key in line: {raw.strip()!r}")
+            if any(c.isspace() for c in key):
+                raise ValueError(f"{path}:{lineno}: invalid key {key!r} (keys must not contain whitespace)")
+            # optionally unquote value: matching single or double quotes
+            if len(value) >= 2 and ((value[0] == value[-1] == '"') or (value[0] == value[-1] == "'")):
+                value = value[1:-1]
+            if key in data:
+                raise ValueError(f"{path}:{lineno}: duplicate key {key!r}")
+            data[key] = value
+    return data
+
+def print_usage():
+    print("Usage: kv-reader CONFIG_FILE [KEY]")
+    print("       kv-reader CONFIG_FILE --keys | -l | --list-keys")
+
+def main(argv):
+    if len(argv) < 2 or len(argv) > 3:
+        print_usage()
+        err("Error: wrong number of arguments")
+        return 1
+    config_path = argv[1]
+    if not os.path.isfile(config_path):
+        err(f"Error: file not found: {config_path!r}")
+        return 1
+    try:
+        data = parse_kv_file(config_path)
+    except FileNotFoundError:
+        err(f"Error: file not found: {config_path!r}")
+        return 1
+    except OSError as e:
+        err(f"Error: cannot read file {config_path!r}: {e}")
+        return 1
+    except ValueError as e:
+        err(f"Error: {e}")
+        return 1
+    # list-keys mode
+    if len(argv) == 2:
+        for k in data:
+            print(k)
+        return 0
+    second = argv[2]
+    if second in ('--keys', '--list-keys', '-l', '--list', 'keys'):
+        for k in data:
+            print(k)
+        return 0
+    key = second
+    if key not in data:
+        err(f"Error: key not found: {key!r}")
+        return 1
+    print(data[key])
+    return 0
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv))
+    except BrokenPipeError:
+        try:
+            sys.stdout = None
+        except Exception:
+            pass
+        try:
+            sys.exit(1)
+        except Exception:
+            pass

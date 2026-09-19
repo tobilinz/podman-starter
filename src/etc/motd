@@ -6,10 +6,7 @@ Port convention:
 
 Port / IPv6 Hextet  │ Application
 ────────────────────┼────────────────────────────
-               4000 │ Essential, Private Services
-               5000 │ General, Private Services
-               6000 │ Temporary, Private Services
-               7000 │ Essential, Public Services
-               8000 │ General, Public Services
-               9000 │ Temporary, Public Services
+               7000 │ Essential Services
+               8000 │ General Services
+               9000 │ Temporary Services
 

@@ -11,7 +11,7 @@ default:
     {{ this }} --list
 
     echo ''
-    echo "Secret files have to be named `secret` and be placed in $CONTAINERS."
+    echo "Secret files have to be named 'secret' and be placed in $CONTAINERS."
     echo 'They consist of one KEY=COMMAND pair per line.'
     echo 'Where KEY is the key of the secret and COMMAND is a command to execute to generate the secret.'
     echo 'COMMAND can be one of the following:'
@@ -38,7 +38,7 @@ ls:
     set_names=()
     unset_names=()
 
-    while IFS='=' read -r name command || [[ -n "$name" ]]; do
+    while IFS= read -r name; do
         [[ -z "$name" || "$name" =~ ^# ]] && continue
 
         if podman secret exists "$name"; then
@@ -47,7 +47,7 @@ ls:
         fi
 
         unset_names+=("$name")
-    done < "$SECRETS_FILE"
+    done < <(kv-reader "$SECRETS_FILE" --keys)
 
     secrets="$(printf "%s, " "${set_names[@]}")"
     echo "{{ GREEN }}- Set  : ${secrets%, }{{ NORMAL }}"
@@ -121,74 +121,37 @@ init $name $local="false":
         exit 1
     fi
 
-    line_number=0
-    command=''
-    found='false'
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        ((++line_number))
-
-        [[ -z "$line" || "$line" == \#* ]] && continue
-
-        if [[ "$line" != *'='* ]]; then
-            echo "Error: Malformed line at line $line_number: '$line'" >&2
-            echo 'Each line has to be of the following format: name=value' >&2
-            exit 1
-        fi
-
-        key="${line%%=*}"
-        if [[ "$key" == "$name" ]]; then
-            command="${line#*=}"
-            found='true'
-            break
-        fi
-    done < "$SECRETS_FILE"
-
-    if [[ "$found" != 'true' ]]; then
-        echo "Error: Key '$name' not found in $SECRETS_FILE." >&2
-        exit 1
-    fi
-
+    command=$(kv-reader "$SECRETS_FILE" "$name")
     local_flag=()
     if [[ "$local" == 'true' ]]; then
         local_flag=(--local)
     fi
 
-    case "$command" in 
-        'manual')
-            {{ this }} set_manual "$name" "${local_flag[@]}"
-            ;;
-        'random'*)
-            character_count="${command#random}"
-            character_count="${character_count// /}"
+    if [[ "$command" == 'manual' ]]; then
+        {{ this }} set_manual "$name" "${local_flag[@]}"
+    elif [[ "$command" =~ ^random([[:space:]]+([1-9][0-9]*))?$ ]]; then
+        {{ this }} set_random "$name" "${BASH_REMATCH[2]:-32}" "${local_flag[@]}"
+    else
+        echo "To generate {{ name }}, the following command will be executed: $command"
+        read -rp 'Do you want to execute that command? [y/N] ' response
 
-            if [[ ! "$character_count" =~ ^[0-9]*$ ]]; then
-                echo "Error: Invalid character count '$character_count'. Must be a positive integer."
+        if [[ "$response" =~ ^[Yy]$ ]]; then
+            {{ this }} set_arbitrary "$name" "$command" "${local_flag[@]}"
+        else
+            read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/r/n] ' response
+
+            if [[ "$response" =~ ^[Mm]$ ]]; then
+                {{ this }} set_manual "$name" "${local_flag[@]}"
+            elif [[ "$response" =~ ^[Rr]$ ]]; then
+                read -rp 'How many characters should the secret have? ' response
+                {{ this }} set_random "$name" "$response" "${local_flag[@]}"
+            else
+                echo 'Invalid choice. Aborting.'
                 exit 1
             fi
-
-            {{ this }} set_random "$name" $character_count "${local_flag[@]}"
-            ;;
-        *)
-            echo "To generate {{ name }}, the following command will be executed: $command"
-            read -rp 'Do you want to execute that command? [y/N] ' response
-
-            if [[ "$response" =~ ^[Yy]$ ]]; then
-                {{ this }} set_arbitrary "$name" "$command" "${local_flag[@]}"
-            else
-                read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/r/n] ' response
-
-                if [[ "$response" =~ ^[Mm]$ ]]; then
-                    {{ this }} set_manual "$name" "${local_flag[@]}"
-                elif [[ "$response" =~ ^[Rr]$ ]]; then
-                    read -rp 'How many characters should the secret have? ' response
-                    {{ this }} set_random "$name" "$response" "${local_flag[@]}"
-                else
-                    echo 'Invalid choice. Aborting.'
-                    exit 1
-                fi
-            fi
-            ;;
-    esac
+        fi
+        ;;
+    fi
 
 # Pull secrets from the Bitwarden remote
 pull $name:

@@ -1,0 +1,2 @@
+add element inet podman tcp_redirect { 80 : 7000, 443 : 7001 }
+add element inet podman udp_redirect { 443 : 7001 }

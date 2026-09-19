@@ -28,7 +28,9 @@ apt-get install -y -qq \
   rsync \
   systemd-container \
   git \
-  wget
+  wget \
+  python3 \
+  nftables
 
 INSTALL_BIN_DIR="${INSTALL_BIN_DIR:-/usr/local/bin}"
 
@@ -73,6 +75,7 @@ install_binary() (
   install -m 0755 "$binary" "$INSTALL_BIN_DIR/$binary_name"
 )
 
+# Install Just
 # Temporary until next Debian release
 install_binary \
   'https://github.com/casey/just/releases/download/1.58.0/just-1.58.0-x86_64-unknown-linux-musl.tar.gz' \
@@ -87,6 +90,26 @@ install_binary \
   'ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860' \
   'bws' \
   'unzip -qq "$archive" -d "$dest"'
+
+echo "Done."
+echo ""
+
+# -------------------------------------------
+# Repository installation
+# -------------------------------------------
+echo "Starting repository installation..."
+
+BRANCH="${BRANCH:-main}"
+REPO_URL="${REPO_URL:-https://codeberg.org/tobilinz/podman-starter}"
+
+CLONE="$(mktemp -d)"
+trap 'rm -rf "$CLONE"' 0
+
+git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
+rsync -a "$CLONE"/src/ /
+
+rm -rf "$CLONE"
+trap - 0
 
 echo "Done."
 echo ""
@@ -110,11 +133,11 @@ AuthorizedKeysFile .ssh/authorized_keys
 EOF
 sshd -t
 
-# Sysctl
-mkdir -p /etc/sysctl.d
-cat >/etc/sysctl.d/89-rootless-podman.conf <<'EOF'
-net.ipv4.ip_unprivileged_port_start = 80
+# nftables
+cat >/etc/nftables.conf <<'EOF'
+include "/etc/nftables/podman.nft"
 EOF
+systemctl enable nftables.service
 
 # ULA generation
 mkdir -p /etc/environment.d
@@ -123,25 +146,38 @@ basenc -w 0 --base16 </dev/urandom | head -c 10 | tr '[:upper:]' '[:lower:]' | s
 # Git
 git config --system init.defaultBranch main
 
-echo "Done."
-echo ""
+# Hide PIDs
+if ! grep -q 'hidepid' /etc/fstab; then
+  echo 'proc /proc proc defaults,hidepid=invisible,gid=proc 0 0' >> /etc/fstab
+  groupadd -f -r proc
+  mount -o remount,hidepid=invisible,gid=proc /proc
+fi
 
-# -------------------------------------------
-# Repository installation
-# -------------------------------------------
-echo "Starting repository installation..."
+# iptables removal
+# Netavark is pinned to its nftables driver by the containers.conf.d drop-in
+# installed above, and the host ruleset is nftables, so nothing here needs
+# iptables. Only purge when iptables is the single package that would go --
+# otherwise leave it alone and say why.
+if dpkg-query -W -f='${Status}' iptables 2>/dev/null | grep -q 'install ok installed'; then
+  removals="$(apt-get -s purge iptables 2>/dev/null | sed -n 's/^Remv \([^ ]*\).*/\1/p')"
+  unexpected="$(echo "$removals" | grep -vxE 'iptables|iptables-persistent|netfilter-persistent' || true)"
 
-BRANCH="${BRANCH:-main}"
-REPO_URL="${REPO_URL:-https://codeberg.org/tobilinz/podman-starter}"
+  if [ -z "$unexpected" ]; then
+    apt-get purge -y -qq iptables
+  else
+    echo "Warning: leaving iptables installed, other packages need it:" >&2
+    echo "$unexpected" >&2
+  fi
+fi
 
-CLONE="$(mktemp -d)"
-trap 'rm -rf "$CLONE"' 0
-
-git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
-rsync -a "$CLONE"/src/ /
-
-rm -rf "$CLONE"
-trap - 0
+# Kernel modules
+# The allowlist, the blacklist and the (disabled) freeze service arrive with the
+# repository. The blacklist only takes effect during early boot if it is also in
+# the initramfs.
+if command -v update-initramfs >/dev/null 2>&1; then
+  update-initramfs -u -k all || echo "Warning: could not rebuild the initramfs." >&2
+fi
+systemctl daemon-reload
 
 echo "Done."
 echo ""

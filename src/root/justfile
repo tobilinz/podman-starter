@@ -1,9 +1,10 @@
 import? '/usr/local/share/just/shared.just'
-import? '/usr/local/share/just/pmd.just'
 
 # For development
-import? '../usr/local/share/just/pmd.just'
 import? '../usr/local/share/just/shared.just'
+
+# Audit and freeze the set of loaded kernel modules
+mod module '/usr/local/share/just/module.just'
 
 this := quote(just_executable()) + " -f " + quote(source_file())
 
@@ -22,6 +23,7 @@ useradd $username:
 
     useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' -K HOME_MODE=0700 "$username"
     loginctl enable-linger "$username"
+    {{ this }} enable-timer "$username"
 
 # Add a new user to the system and set the user up for use with podman and the specified template git repository
 [arg("templateurl", help="URL to git clone the template from")]
@@ -55,4 +57,21 @@ useradd_template $username $templateurl $branch="":
             git fetch -q --depth 1 origin "$TEMPLATE_REF"
             git checkout -f -B main FETCH_HEAD
         '
-    runuser -u "$username" -- systemctl --user enable --now podman-auto-update.timer
+    {{ this }} enable-timer "$username"
+
+[private]
+[script]
+enable-timer $username:
+    set -euo pipefail
+
+    uid="$(id -u "$username")"
+    for _ in $(seq 50); do
+        [ -S "/run/user/$uid/bus" ] && break
+        sleep 0.1
+    done
+    [ -S "/run/user/$uid/bus" ] || { echo "User manager for '$username' did not start." >&2; exit 1; }
+
+    runuser -u "$username" -- env \
+        XDG_RUNTIME_DIR="/run/user/$uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+        systemctl --user enable --now podman-auto-update.timer >/dev/null

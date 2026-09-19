@@ -1,0 +1,54 @@
+#!/usr/sbin/nft -f
+
+table inet podman {}
+delete table inet podman
+
+table inet podman {
+
+    # external port : internal port
+    map tcp_redirect {
+        type inet_service : inet_service
+    }
+    map udp_redirect {
+        type inet_service : inet_service
+    }
+
+    # Ports blocked from outside unless reached via a redirect
+    set blocked_ports {
+        type inet_service
+        flags interval
+        elements = { 4000-9999 }
+    }
+
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+
+        redirect to :tcp dport map @tcp_redirect
+        redirect to :udp dport map @udp_redirect
+    }
+
+    chain output {
+        type nat hook output priority -100; policy accept;
+
+        fib daddr type local redirect to :tcp dport map @tcp_redirect
+        fib daddr type local redirect to :udp dport map @udp_redirect
+    }
+
+    chain input {
+        type filter hook input priority filter; policy accept;
+
+        # Replies to connections the server opened itself
+        ct state established,related accept
+
+        # Local traffic (host, pasta, containers talking to the host)
+        iifname "lo" accept
+
+        # Connections that arrived through a redirect
+        ct status dnat accept
+
+        # Everything else aimed at the range
+        meta l4proto { tcp, udp } th dport @blocked_ports drop
+    }
+}
+
+include "/etc/nftables/podman.d/*.nft"

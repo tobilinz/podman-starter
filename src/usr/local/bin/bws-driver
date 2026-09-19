@@ -5,15 +5,24 @@ COMMAND="${1:-}"
 SECRET_VALUE=""
 
 if [[ "$COMMAND" == "store" ]]; then
-    SECRET_VALUE=$(cat)
+    SECRET_VALUE=$(cat; printf x)
+    SECRET_VALUE=${SECRET_VALUE%x}
 fi
 
-VARS_FILE_NAME="bws-vars.env"
-USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/$VARS_FILE_NAME"
-SYSTEM_VARS_LOCATION="/etc/$VARS_FILE_NAME"
+USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/bws-vars"
+SYSTEM_VARS_LOCATION="/etc/unsafe_bws-vars"
 
 if [[ -f "$USER_VARS_LOCATION" ]]; then
     VARS_LOCATION="$USER_VARS_LOCATION"
+
+    mode=$(stat -L -c '%a' -- "$VARS_LOCATION")
+
+    # Any bit outside 0600 (group/other, owner execute, setuid/setgid/sticky) fails.
+    if (( 8#$mode & 8#7177 )); then
+        printf "error: '%s' has mode %04o; expected 0600 or stricter\n" \
+            "$VARS_LOCATION" "$((8#$mode))" >&2
+        exit 1
+    fi
 elif [[ -f "$SYSTEM_VARS_LOCATION" ]]; then
     VARS_LOCATION="$SYSTEM_VARS_LOCATION"
 else
@@ -21,12 +30,11 @@ else
     exit 1
 fi
 
-set -a
-. "$VARS_LOCATION"
-set +a
+BWS_PROJECT_ID=$(kv-reader "$VARS_LOCATION" 'BWS_PROJECT_ID')
+BWS_ACCESS_TOKEN=$(kv-reader "$VARS_LOCATION" 'BWS_ACCESS_TOKEN')
 
-: "${BWS_PROJECT_ID:?BWS_PROJECT_ID is not set in $VARS_LOCATION}"
-: "${BWS_ACCESS_TOKEN:?BWS_ACCESS_TOKEN is not set in $VARS_LOCATION}"
+export BWS_PROJECT_ID
+export BWS_ACCESS_TOKEN
 
 BWS_BIN="/usr/local/bin/bws"
 
@@ -94,5 +102,8 @@ delete)
     SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
     BWS_SECRET_ID="$("$BWS_BIN" secret list | select_one "$USER--$SECRET_NAME" id)"
     "$BWS_BIN" secret delete "$BWS_SECRET_ID" >/dev/null
+    ;;
+*) 
+    echo "unknown command" >&2; exit 1 
     ;;
 esac

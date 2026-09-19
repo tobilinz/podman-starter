@@ -7,7 +7,7 @@ this := quote(just_executable()) + " -f " + quote(source_file())
 
 # List all commands
 default:
-    {{ this }} --list caddy
+    {{ this }} --list
 
 # Run a caddy command by spinning up a separate caddy instance
 run *command:

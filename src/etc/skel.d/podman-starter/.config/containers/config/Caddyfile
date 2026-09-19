@@ -1,5 +1,7 @@
 {
-	email {$ACME_EMAIL}
+  http_port 7000
+  https_port 7001
+  email {$ACME_EMAIL}
 }
 
 (tls3) {
@@ -21,8 +23,9 @@ caddy.{$DOMAIN} {
   import tls3 
   import security_headers 
 
-	respond "Hello World!"
+  respond "Hello World!"
 }
+
 {$DOMAIN} {
   import tls3
   import security_headers 

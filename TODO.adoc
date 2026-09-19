@@ -1,6 +1,3 @@
 - Make shellcheck CI job
 - Make just --fmt --check CI job
 - Tests?
-- Use "rootless_port_forwarder" when it is no longer "subject to change"
-  - Lets pasta containers still use networks => Port publishing on web containers like whoami can be removed
-- Minimize used kernel extensions (avoid things like fragnation)

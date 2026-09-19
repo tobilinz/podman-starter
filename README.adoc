@@ -10,6 +10,7 @@ Rootless podman template with ipv6 support.
 - user skeleton with helper just commands and pre-configured podman services (caddy and whoami)
 - bitwarden secrets driver
 - secrets generator
+- kernel module minimization with an audit command and an optional hard freeze
 
 
 == Installation
@@ -21,6 +22,15 @@ This project only supports Debian Linux and its derivatives.
 Run as root:
 
 `curl -fsSL https://codeberg.org/tobilinz/podman-starter/raw/branch/main/init.sh | sh`
+
+Make sure ssh keys are pre-uploaded to the server as ssh hardening will make a
+password login impossible.
+
+The server will restart when the script finishes. To disable this, set
+REBOOT="false".
+
+Do `infocmp -x xterm-ghostty | ssh user@host -- tic -x -` locally.
+
 
 == Usage
 
@@ -87,19 +97,81 @@ $HOME/
 
 See `src/etc/skel.d/podman-starter/` as an example.
 
+=== Kernel Modules
+
+The template ships a minimal kernel module surface: an allowlist of what Podman,
+pasta, netavark and nftables actually need, a blacklist of what a headless
+container host never needs, and an optional switch that freezes module loading
+outright.
+
+[cols="1,1"]
+|===
+| File | Purpose
+
+| `/etc/modules-load.d/podman-starter.conf`
+| Modules this project needs, loaded eagerly at boot. The stack autoloads most
+of these lazily, which stops working once loading is frozen -- so they are
+loaded up front instead.
+
+| `/etc/modprobe.d/podman-starter-blacklist.conf`
+| Modules to deny. Each entry gets both a `blacklist` and an
+`install ... /bin/false` line, because `blacklist` alone still allows an
+explicit `modprobe`.
+
+| `/etc/systemd/system/lock-kernel-modules.service`
+| Sets `kernel.modules_disabled=1`, after which the kernel refuses every further
+module load until the next boot. Installed but *not* enabled.
+|===
+
+Run `just module` as root for the available commands.
+
+==== Finding What Is Unnecessary
+
+The blacklist covers modules no container host needs. Everything beyond that is
+machine-specific -- your disk controller, NIC and filesystem differ from the next
+box -- so it is found by measurement rather than guessing:
+
+. Boot the machine and start every container: `just quadlet start <service>`.
+. Run `just module audit`.
+
+The audit reports two lists. *Loaded but not on the allowlist* is your answer:
+those modules are present, and the ones that are not hardware or boot essentials
+are candidates for the blacklist. *Allowlisted but not loaded and not builtin*
+catches typos in the allowlist.
+
+`just module unused` narrows it further by showing modules with a reference
+count of zero. Treat that as a hint, not proof -- `virtio_net` sits at zero on a
+machine that would not boot without it.
+
+==== Freezing
+
+Once the audit is clean and every container has come up at least once:
+
+[source,sh]
+----
+just module lock
+----
+
+WARNING: `kernel.modules_disabled` is a one-way switch. After it is set, a
+module that is missing from the allowlist cannot be loaded for the rest of the
+uptime, and the service re-applies it on every boot. If something breaks, reboot
+with `systemd.mask=lock-kernel-modules.service` appended to the kernel command
+line, fix the allowlist, and re-run the audit.
+
 ==== Bitwarden Secrets Manager (BWS)
 
-To make use of the BWS Podman driver, you have to put login information to access Bitwarden in an env file.
+To make use of the BWS Podman driver, you have to put login information to
+access Bitwarden in a KEY=VALUE file.
 
 [source,env]
 ----
-BWS_PROJECT_ID=<your_bitwarden_project_id>
-BWS_ACCESS_TOKEN=<your_bitwarden_access_token>
+BWS_PROJECT_ID = "<your_bitwarden_project_id>"
+BWS_ACCESS_TOKEN = "<your_bitwarden_access_token>"
 ----
 
 Place that file at one of the following locations (sorted by priority):
 
-. `~/.config/bws-vars.env`
-. `/etc/bws-vars.env`
+. `~/.config/bws-vars`
+. `/etc/unsafe_bws-vars`
 
 Note: On machines with many users, it is recommended to use many different user-specific bws-vars files instead of one global one.

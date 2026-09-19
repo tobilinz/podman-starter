@@ -84,14 +84,22 @@ stop-containers:
 [script]
 stop-networks $no_destroy="false":
     set -euo pipefail
+    shopt -s nullglob
 
-    networks=$(podman network ls --format '{{{{.Names}}' | sed 's/^systemd-//')
-    [ -n "$networks" ] || { echo 'No networks active.'; exit 0; }
-    for service in $networks; do
-        systemctl --user stop "${service}.service"
+    files=("$CONTAINERS/systemd"/*.network)
+    if [ ${#files[@]} -eq 0 ]; then echo 'No network quadlets found.'; exit 0; fi
 
-        if [ "$no_destroy" != 'true' ]; then
-            podman network rm "$service"
+    for file_path in "${files[@]}"; do
+        name="$(basename "$file_path" .network)"
+
+        unit="${name}-network.service"
+        network="$(sed -nE 's/^[[:space:]]*NetworkName[[:space:]]*=[[:space:]]*(.+)$/\1/p' "$file_path" | tail -n1)"
+        network="${network:-systemd-$name}"
+
+        systemctl --user stop "$unit"
+
+        if [ "$no_destroy" != 'true' ] && podman network exists "$network"; then
+            podman network rm "$network"
         fi
     done
 
@@ -99,11 +107,23 @@ stop-networks $no_destroy="false":
 [script]
 stop-volumes:
     set -euo pipefail
+    shopt -s nullglob
 
-    volumes=$(podman volume ls --format '{{{{.Names}}' | sed 's/^systemd-//')
-    [ -n "$volumes" ] || { echo 'No volumes active.'; exit 0; }
-    for service in $volumes; do
-        systemctl --user stop "${service}.service"
+    files=("$CONTAINERS/systemd"/*.volume)
+    if [ ${#files[@]} -eq 0 ]; then echo 'No volume quadlets found.'; exit 0; fi
+
+    for file_path in "${files[@]}"; do
+        name="$(basename "$file_path" .volume)"
+
+        unit="${name}-volume.service"
+        volume="$(sed -nE 's/^[[:space:]]*VolumeName[[:space:]]*=[[:space:]]*(.+)$/\1/p' "$file_path" | tail -n1)"
+        volume="${volume:-systemd-$name}"
+
+        systemctl --user stop "$unit"
+
+        if podman volume exists "$volume"; then
+            podman volume rm "$volume"
+        fi
     done
 
 # List all running Podman services
@@ -112,16 +132,22 @@ list-services: reload
     set -euo pipefail
 
     containers=$(podman container ls --format '{{{{.Names}}' | sed 's/^systemd-//')
-    networks=$(podman network ls --format '{{{{.Names}}' | sed 's/^systemd-//')
-    volumes=$(podman volume ls --format '{{{{.Names}}' | sed 's/^systemd-//')
+    networks=$(podman network ls --format '{{{{.Name}}' | sed 's/^systemd-//')
+    volumes=$(podman volume ls --format '{{{{.Name}}' | sed 's/^systemd-//')
 
     echo -e 'Services currently running in podman: '
     echo -e "Containers:\n$containers\nNetworks:\n$networks\nVolumes:\n$volumes"
 
-# Restart all Podman services. Only starts services that would autostart anyway again
+# Restart one service, or every Podman service. Restarting everything only starts services that would autostart anyway again
+[arg("service", help="Name of a single service to restart. Restarts everything if omitted")]
 [script]
-restart:
+restart $service="": reload
     set -euo pipefail
+
+    if [[ -n "$service" ]]; then
+        systemctl --user restart "$service"
+        exit 0
+    fi
 
     {{ this }} stop || true
     {{ this }} reload || true
