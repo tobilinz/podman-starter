@@ -154,10 +154,6 @@ if ! grep -q 'hidepid' /etc/fstab; then
 fi
 
 # iptables removal
-# Netavark is pinned to its nftables driver by the containers.conf.d drop-in
-# installed above, and the host ruleset is nftables, so nothing here needs
-# iptables. Only purge when iptables is the single package that would go --
-# otherwise leave it alone and say why.
 if dpkg-query -W -f='${Status}' iptables 2>/dev/null | grep -q 'install ok installed'; then
   removals="$(apt-get -s purge iptables 2>/dev/null | sed -n 's/^Remv \([^ ]*\).*/\1/p')"
   unexpected="$(echo "$removals" | grep -vxE 'iptables|iptables-persistent|netfilter-persistent' || true)"
@@ -171,9 +167,6 @@ if dpkg-query -W -f='${Status}' iptables 2>/dev/null | grep -q 'install ok insta
 fi
 
 # Kernel modules
-# The allowlist, the blacklist and the (disabled) freeze service arrive with the
-# repository. The blacklist only takes effect during early boot if it is also in
-# the initramfs.
 if command -v update-initramfs >/dev/null 2>&1; then
   update-initramfs -u -k all || echo "Warning: could not rebuild the initramfs." >&2
 fi
