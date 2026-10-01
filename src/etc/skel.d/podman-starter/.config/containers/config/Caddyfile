@@ -4,23 +4,27 @@
   email {$ACME_EMAIL}
 }
 
-(tls3) {
+(base) {
   tls {
     protocols tls1.3
   }
+  header Alt-Svc `h3=":443"; ma=2592000`
 }
 
 (security_headers) {
-  header {
-    Strict-Transport-Security "max-age=31536000"
-    X-Content-Type-Options "nosniff"
-    Referrer-Policy "strict-origin-when-cross-origin"
-    -Server
-  }
+        header {
+                ?Strict-Transport-Security "max-age=63072000; includeSubDomains"
+                ?X-Content-Type-Options "nosniff"
+                ?X-Frame-Options "DENY"
+                ?Referrer-Policy "strict-origin-when-cross-origin"
+                ?X-Permitted-Cross-Domain-Policies "none"
+                ?Permissions-Policy "accelerometer=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()"
+                -Server
+        }
 }
 
 caddy.{$DOMAIN} {
-  import tls3 
+  import base
   import security_headers 
 
   respond "Hello World!"
@@ -34,7 +38,7 @@ caddy.{$DOMAIN} {
 }
 
 whoami.{$DOMAIN} {
-  import tls3
+  import base
   import security_headers 
 
   reverse_proxy http://host.containers.internal:9000
