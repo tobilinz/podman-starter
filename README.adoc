@@ -1,6 +1,6 @@
 = Podman Starter
 
-Rootless podman template with ipv6 support.
+Rootless podman template with IPv6 and IPv4 support.
 
 
 == Features
@@ -29,7 +29,7 @@ password login impossible.
 The server will restart when the script finishes. To disable this, set
 REBOOT="false".
 
-Do `infocmp -x xterm-ghostty | ssh user@host -- tic -x -` locally.
+Do `infocmp -x xterm-ghostty | ssh -p 2222 USER@YOUR_ACTUAL_IPV6 "tic -x -"` locally.
 
 
 == Usage
@@ -37,6 +37,17 @@ Do `infocmp -x xterm-ghostty | ssh user@host -- tic -x -` locally.
 After Installation, ssh will only be accessible on port `2222`. To connect to the server, use `ssh username@remote_host -p 2222`.
 
 Don't forget to unblock port `2222/tcp` from your firewall.
+
+=== Networking
+
+Services are reachable from outside over IPv6 and, if the server has an IPv4
+address, over IPv4 as well. Pasta detects this on its own. Everything internal
+(container networks, DNS, `host.containers.internal`, published ports) only uses
+IPv6 addresses from the ULA generated during installation.
+
+For IPv4 clients, add an `A` record next to the `AAAA` record of your domain and
+allow ports `80/tcp`, `443/tcp` and `443/udp` for IPv4 in your provider's
+firewall.
 
 === Creating New Users
 

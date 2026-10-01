@@ -25,7 +25,12 @@ AddCapability=NET_BIND_SERVICE
 # Pasta ensures that.
 # The ports 7000/tcp and 7001/tcp/udp are redirected to 80/tcp and 443/tcp/udp
 # by nftables
-Network=pasta:-t,7000,-t,7001,-u,7001,--ipv6-only,--dns-forward,${ULA}::2,--map-host-loopback,${ULA}::1
+# Pasta enables IPv4 on its own if the host has an IPv4 address and route, so
+# the ports are reachable from outside over both IPv4 and IPv6.
+# Everything internal (DNS, host.containers.internal) stays on the IPv6 ULA.
+# '--map-guest-addr none' removes the IPv4 path to the host that podman adds
+# by default (169.254.1.2).
+Network=pasta:-t,7000,-t,7001,-u,7001,--map-guest-addr,none,--dns-forward,${ULA}::2,--map-host-loopback,${ULA}::1
 AddHost=host.containers.internal:${ULA}::1
 
 # Volumes can be defined as links to user files
