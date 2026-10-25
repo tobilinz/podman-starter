@@ -167,3 +167,8 @@ restart $service="": reload
         echo "Starting: ${matches[*]}"
         systemctl --user start "${matches[@]}"
     fi
+
+# Update all services
+[script]
+update: reload
+    podman auto-update
