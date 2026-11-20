@@ -1,6 +1,6 @@
 import 'shared.just'
 
-export PODMAN_SYSTEM_GENERATOR := quote('/usr/lib/systemd/system-generators/podman-system-generator')
+export PODMAN_SYSTEM_GENERATOR := '/usr/lib/systemd/system-generators/podman-system-generator'
 
 this := quote(just_executable()) + " -f " + quote(source_file())
 
