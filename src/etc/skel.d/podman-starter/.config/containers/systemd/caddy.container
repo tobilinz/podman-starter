@@ -38,7 +38,6 @@ Volume=%h/.config/containers/config:/etc/caddy:ro,Z
 Volume=%h/.config/containers/srv:/srv:ro,Z
 
 # Volumes can also be defined in this "isolated" way (They are stored in a different volumes directory). 
-# This uses templates so no extra `.volume` files have to be created.
 Volume=caddy-data.volume:/data:Z
 Volume=caddy-config.volume:/config:Z
 
