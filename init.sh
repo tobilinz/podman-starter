@@ -34,7 +34,7 @@ apt-get install -y -qq \
 
 INSTALL_BIN_DIR="${INSTALL_BIN_DIR:-/usr/local/bin}"
 
-# install_release_binary <download_link> <download_sha> <binary_name> <extraction_command>
+# install_binary <download_link> <download_sha> <binary_name> <extraction_command>
 #
 # The extraction command is eval'd with three variables in scope:
 #   $archive - path to the downloaded file
@@ -90,6 +90,14 @@ install_binary \
   'ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860' \
   'bws' \
   'unzip -qq "$archive" -d "$dest"'
+
+# Install Proton Pass CLI
+# See https://github.com/protonpass/pass-cli/releases
+install_binary \
+  'https://github.com/protonpass/pass-cli/releases/download/2.7.1/pass-cli-linux-x86_64' \
+  '3e9520fe79ab4698e03905c8bf0fff4889b3028975e832a5f801a9c82008b612' \
+  'pass-cli' \
+  'mv "$archive" "$dest"'
 
 echo "Done."
 echo ""

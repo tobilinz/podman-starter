@@ -3,7 +3,7 @@
 
 [Unit]
 Description=Reverse proxy and web server
-# Limits the server to one restart every five seconds if it crashes
+# Limits the server to three restarts every thirty seconds if it crashes
 StartLimitBurst=3
 StartLimitIntervalSec=30s
 

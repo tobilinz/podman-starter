@@ -43,7 +43,7 @@ analyze $service: reload
 # Follow live logs for a service
 [arg("service", help="Name of the service to show the logs for")]
 log $service:
-    journalctl --user -eu "$service.service"
+    journalctl --user -fu "$service.service"
 
 # Save logs to $HOME
 [arg("service", help="Name of the service to save the logs for")]

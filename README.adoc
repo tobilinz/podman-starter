@@ -1,6 +1,6 @@
 = Podman Starter
 
-Rootless podman template with IPv6 and IPv4 support.
+Rootless podman template with IPv6 and IPv4 support for amd64 only.
 
 
 == Features
@@ -8,7 +8,7 @@ Rootless podman template with IPv6 and IPv4 support.
 - script that installs and configures podman and networking for a rootless setup 
 - root user justfile to simplify adding more user accounts
 - user skeleton with helper just commands and pre-configured podman services (caddy and whoami)
-- bitwarden secrets driver
+- bitwarden and proton pass secrets driver
 - secrets generator
 - kernel module minimization with an audit command and an optional hard freeze
 
@@ -48,6 +48,10 @@ IPv6 addresses from the ULA generated during installation.
 For IPv4 clients, add an `A` record next to the `AAAA` record of your domain and
 allow ports `80/tcp`, `443/tcp` and `443/udp` for IPv4 in your provider's
 firewall.
+
+The built-in nftables firewall denies all ingoing traffic in the port range
+[7000;9999] to prevent anyone form the outside from talking to the containers on
+this host by default.
 
 === Creating New Users
 
@@ -171,6 +175,8 @@ line, fix the allowlist, and re-run the audit.
 
 ==== Bitwarden Secrets Manager (BWS)
 
+BWS is the default for managing podman secrets with just.
+
 To make use of the BWS Podman driver, you have to put login information to
 access Bitwarden in a KEY=VALUE file.
 
@@ -186,3 +192,56 @@ Place that file at one of the following locations (sorted by priority):
 . `/etc/unsafe_bws-vars`
 
 Note: On machines with many users, it is recommended to use many different user-specific bws-vars files instead of one global one.
+
+==== Proton Pass CLI
+
+To make use of the Proton Pass CLI driver, you have to put login information to
+access Proton Pass CLI in a KEY=VALUE file.
+
+[source,env]
+----
+PROTON_PASS_TOKEN = "<your_proton_pass_access_token>"
+PROTON_PASS_VAULT_NAME = "<your_proton_pass_vault_name>"
+----
+
+Place that file at one of the following locations (sorted by priority):
+
+. `~/.config/protonpass-vars`
+. `/etc/unsafe_protonpass-vars`
+
+Note: On machines with many users, it is recommended to use many different
+user-specific protonpass-vars files instead of one global one.
+
+===== Getting a Token
+
+Use proton pass on a different machine (not the server). First, log in through
+the browser using `pass-cli login`.
+
+Afterwards, create a new token using these commands:
+
+[source,bash] 
+----
+pass-cli pat create --name "<server name>" --expiration 1y
+pass-cli pat access grant --pat-name "<server name>" --vault-name "<vault>" --role editor
+----
+
+Note: Creating a token through the web interface won't work because the web
+interface can only issue read-only tokens.
+
+===== Setting Proton Pass CLI as the Podman Secrets Driver
+
+BWS is the default podman secrets driver, so you have to change this line to
+make proton pass cli the new default:
+
+[source,just] 
+----
+export DRIVER_FILE := require('bws-driver')
+----
+
+to: 
+[source,just] 
+----
+export DRIVER_FILE := require('protonpass-driver')
+----
+
+in `/usr/local/share/just/secret.just`.

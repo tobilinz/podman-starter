@@ -43,6 +43,10 @@ podman_secret_name() {
         "${XDG_DATA_HOME:-$HOME/.local/share}/containers/storage/secrets/secrets.json"
 }
 
+list_items() {
+    "$BWS_BIN" secret list
+}
+
 select_one() {
     jq -je --arg key "$1" --arg field "$2" '
         [ .[] | select(.key == $key) ]
@@ -57,9 +61,13 @@ select_one() {
     '
 }
 
+read_value() {
+    "$BWS_BIN" secret get "$1" | jq -je '.value'
+}
+
 case "$COMMAND" in
 list)
-    "$BWS_BIN" secret list |
+    list_items |
         jq -r --arg user "$USER--" '
             .[].key
             | select(startswith($user))
@@ -68,16 +76,18 @@ list)
     ;;
 lookup)
     SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
-    "$BWS_BIN" secret list | select_one "$USER--$SECRET_NAME" value
+    BWS_SECRET_ID="$(list_items | select_one "$USER--$SECRET_NAME" id)"
+    read_value "$BWS_SECRET_ID"
     ;;
 store)
     : "${SECRET_NAME:?bws-driver: SECRET_NAME is not set}"
     KEY="$USER--$SECRET_NAME"
 
-    SECRET_LIST="$("$BWS_BIN" secret list)"
+    SECRET_LIST="$(list_items)"
 
     if [[ "${PULL_EXISTING:-}" == 'true' ]]; then
-        printf '%s' "$SECRET_LIST" | select_one "$KEY" value
+        BWS_SECRET_ID="$(printf '%s' "$SECRET_LIST" | select_one "$KEY" id)"
+        read_value "$BWS_SECRET_ID"
         exit 0
     fi
 
@@ -100,10 +110,10 @@ store)
     ;;
 delete)
     SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
-    BWS_SECRET_ID="$("$BWS_BIN" secret list | select_one "$USER--$SECRET_NAME" id)"
+    BWS_SECRET_ID="$(list_items | select_one "$USER--$SECRET_NAME" id)"
     "$BWS_BIN" secret delete "$BWS_SECRET_ID" >/dev/null
     ;;
-*) 
-    echo "unknown command" >&2; exit 1 
+*)
+    echo "unknown command" >&2; exit 1
     ;;
 esac

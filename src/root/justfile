@@ -16,7 +16,7 @@ default:
 switch $username:
     machinectl shell "$username"@
 
-# Add a new user to the system, set them up for use with podman and initialize git and stow
+# Add a new user to the system, set them up for use with podman and initialize git
 [script]
 useradd $username:
     set -euo pipefail

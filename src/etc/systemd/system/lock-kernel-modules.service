@@ -23,7 +23,6 @@ Documentation=man:proc_sys_kernel(5)
 # Everything that autoloads modules must have had its chance first.
 After=systemd-modules-load.service
 After=nftables.service
-After=multi-user.target
 Requires=systemd-modules-load.service
 
 [Service]

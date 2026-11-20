@@ -17,7 +17,7 @@ table inet podman {
     set blocked_ports {
         type inet_service
         flags interval
-        elements = { 4000-9999 }
+        elements = { 7000-9999 }
     }
 
     chain prerouting {

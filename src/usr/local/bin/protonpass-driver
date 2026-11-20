@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+COMMAND="${1:-}"
+SECRET_VALUE=""
+
+if [[ "$COMMAND" == "store" ]]; then
+    SECRET_VALUE=$(cat; printf x)
+    SECRET_VALUE=${SECRET_VALUE%x}
+fi
+
+USER_VARS_LOCATION="${XDG_CONFIG_HOME:-$HOME/.config}/protonpass-vars"
+SYSTEM_VARS_LOCATION="/etc/unsafe_protonpass-vars"
+
+if [[ -f "$USER_VARS_LOCATION" ]]; then
+    VARS_LOCATION="$USER_VARS_LOCATION"
+
+    mode=$(stat -L -c '%a' -- "$VARS_LOCATION")
+
+    # Any bit outside 0600 (group/other, owner execute, setuid/setgid/sticky) fails.
+    if (( 8#$mode & 8#7177 )); then
+        printf "error: '%s' has mode %04o; expected 0600 or stricter\n" \
+            "$VARS_LOCATION" "$((8#$mode))" >&2
+        exit 1
+    fi
+elif [[ -f "$SYSTEM_VARS_LOCATION" ]]; then
+    VARS_LOCATION="$SYSTEM_VARS_LOCATION"
+else
+    echo "Error: Proton Pass config file not found at '$USER_VARS_LOCATION' or '$SYSTEM_VARS_LOCATION'." >&2
+    exit 1
+fi
+
+PROTON_PASS_TOKEN=$(kv-reader "$VARS_LOCATION" 'PROTON_PASS_TOKEN')
+PROTON_PASS_VAULT_NAME=$(kv-reader "$VARS_LOCATION" 'PROTON_PASS_VAULT_NAME')
+: "${PROTON_PASS_VAULT_NAME:?protonpass-driver: PROTON_PASS_VAULT_NAME is empty in $VARS_LOCATION}"
+
+PASS_BIN="/usr/local/bin/pass-cli"
+
+VALUE_FIELD="password"
+
+PROTON_PASS_SESSION_DIR="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/protonpass-driver.XXXXXX")"
+PROTON_PASS_KEY_PROVIDER='env'
+PROTON_PASS_ENCRYPTION_KEY="$(head -c 32 /dev/urandom | base64)"
+export PROTON_PASS_SESSION_DIR PROTON_PASS_KEY_PROVIDER PROTON_PASS_ENCRYPTION_KEY
+
+trap '
+    { "$PASS_BIN" logout || "$PASS_BIN" logout --force; } >/dev/null 2>&1 || true
+    rm -rf -- "$PROTON_PASS_SESSION_DIR"
+' EXIT
+
+if ! PROTON_PASS_PERSONAL_ACCESS_TOKEN="$PROTON_PASS_TOKEN" "$PASS_BIN" login >/dev/null; then
+    echo "protonpass-driver: login with PROTON_PASS_TOKEN failed (expired or revoked?)." >&2
+    exit 1
+fi
+
+podman_secret_name() {
+    jq -je --arg id "$1" '.idToName[$id] // empty' \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/containers/storage/secrets/secrets.json"
+}
+
+list_items() {
+    "$PASS_BIN" item list --vault-name "$PROTON_PASS_VAULT_NAME" --filter-state active --output json
+}
+
+select_one() {
+    jq -je --arg key "$1" --arg field "$2" '
+        [ .items[] | select(.title == $key) ]
+        | if length > 1 then
+            "protonpass-driver: \(length) items share the title \($key); refusing to guess.\n"
+            | halt_error(2)
+          elif length == 0 then
+            "protonpass-driver: no item with the title \($key) in Proton Pass.\n"
+            | halt_error(3)
+          else .[0][$field]
+          end
+    '
+}
+
+read_value() {
+    local value
+    value=$("$PASS_BIN" item view --vault-name "$PROTON_PASS_VAULT_NAME" --item-id "$1" --field "$VALUE_FIELD" && printf x)
+    value=${value%x}
+    printf '%s' "${value%$'\n'}"
+}
+
+case "$COMMAND" in
+list)
+    list_items |
+        jq -r --arg user "$USER--" '
+            .items[].title
+            | select(startswith($user))
+            | ltrimstr($user)
+        '
+    ;;
+lookup)
+    SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
+    ITEM_ID="$(list_items | select_one "$USER--$SECRET_NAME" id)"
+    read_value "$ITEM_ID"
+    ;;
+store)
+    : "${SECRET_NAME:?protonpass-driver: SECRET_NAME is not set}"
+    KEY="$USER--$SECRET_NAME"
+
+    SECRET_LIST="$(list_items)"
+
+    if [[ "${PULL_EXISTING:-}" == 'true' ]]; then
+        ITEM_ID="$(printf '%s' "$SECRET_LIST" | select_one "$KEY" id)"
+        read_value "$ITEM_ID"
+        exit 0
+    fi
+
+    existing="$(
+        printf '%s' "$SECRET_LIST" |
+            jq --arg key "$KEY" '[ .items[] | select(.title == $key) ] | length'
+    )"
+
+    if ((existing > 0)); then
+        {
+            echo "protonpass-driver: the title '$KEY' already exists in Proton Pass ($existing match(es))."
+            echo "protonpass-driver: refusing to create a duplicate."
+            echo "protonpass-driver: use 'just secret pull $SECRET_NAME' to adopt the existing value,"
+            echo "protonpass-driver: or delete it in Proton Pass first."
+        } >&2
+        exit 2
+    fi
+
+    ITEM_ID="$(
+        printf '%s' "$SECRET_VALUE" |
+            jq -n --arg title "$KEY" --rawfile value /dev/stdin \
+                '{ title: $title, password: $value, urls: [] }' |
+            "$PASS_BIN" item create login --vault-name "$PROTON_PASS_VAULT_NAME" --from-template -
+    )"
+
+    if [[ -n "${NOTE:-}" ]] &&
+        ! "$PASS_BIN" item update --vault-name "$PROTON_PASS_VAULT_NAME" --item-id "$ITEM_ID" \
+            --field "note=$NOTE" >/dev/null; then
+        echo "protonpass-driver: warning: '$KEY' was stored, but setting its note failed." >&2
+    fi
+    ;;
+delete)
+    SECRET_NAME="$(podman_secret_name "$SECRET_ID")"
+    SECRET_LIST="$(list_items)"
+    ITEM_ID="$(printf '%s' "$SECRET_LIST" | select_one "$USER--$SECRET_NAME" id)"
+    ITEM_SHARE_ID="$(printf '%s' "$SECRET_LIST" | select_one "$USER--$SECRET_NAME" share_id)"
+    "$PASS_BIN" item delete --share-id "$ITEM_SHARE_ID" --item-id "$ITEM_ID" >/dev/null
+    ;;
+*)
+    echo "unknown command" >&2; exit 1
+    ;;
+esac

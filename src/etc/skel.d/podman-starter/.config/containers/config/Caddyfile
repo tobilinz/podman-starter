@@ -31,7 +31,7 @@ caddy.{$DOMAIN} {
 }
 
 {$DOMAIN} {
-  import tls3
+  import base
   import security_headers 
 
   file_server

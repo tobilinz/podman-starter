@@ -11,7 +11,7 @@ default:
     {{ this }} --list
 
     echo ''
-    echo "Secret files have to be named 'secret' and be placed in $CONTAINERS."
+    echo "Secret files have to be named 'secrets' and be placed in $CONTAINERS."
     echo 'They consist of one KEY=COMMAND pair per line.'
     echo 'Where KEY is the key of the secret and COMMAND is a command to execute to generate the secret.'
     echo 'COMMAND can be one of the following:'
@@ -150,16 +150,15 @@ init $name $local="false":
                 exit 1
             fi
         fi
-        ;;
     fi
 
-# Pull secrets from the Bitwarden remote
+# Pull secrets from the remote
 pull $name:
     printf 'dummy' | {{ this }} set_direct "$name" --pull
 
 # Private recipe to set a secret directly with its name and value
 [arg("name", help="Secret name")]
-[arg("pull", long, value="true", help="Pull the secret from Bitwarden. Ignores value")]
+[arg("pull", long, value="true", help="Pull the secret from the remote. Ignores value")]
 [arg("local", long, value="true", help="Only set the secret locally")]
 [private]
 [script]
