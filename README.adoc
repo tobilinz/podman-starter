@@ -12,6 +12,7 @@ Rootless podman template with IPv6 and IPv4 support for amd64 and arm64
 - bitwarden and proton pass secrets driver
 - secrets generator
 - kernel module minimization with an audit command and an optional hard freeze
+- automatic Debian and security updates with unattended-upgrades
 
 
 == Installation
@@ -131,6 +132,36 @@ $HOME/
 |===
 
 See `src/etc/skel.d/podman-starter/` as an example.
+
+=== Automatic Updates
+
+`unattended-upgrades` installs updates from the Debian and Debian-Security
+archives. It is configured in `/etc/apt/apt.conf.d/50unattended-upgrades`,
+and `/etc/apt/apt.conf.d/20auto-upgrades` enables the daily run.
+
+Updates are downloaded daily but only installed when the machine shuts down
+(`InstallOnShutdown`). logind holds the shutdown for at most 30 seconds, so a
+large batch may take several reboots to finish installing. Unused dependencies
+and old kernels are removed afterwards.
+
+`Automatic-Reboot` (at 04:00, even with users logged in) only applies to
+updates installed in the background, so it has no effect while
+`InstallOnShutdown` is enabled.
+
+Run `unattended-upgrade --dry-run -d` as root to see what would be upgraded.
+The logs are in `/var/log/unattended-upgrades/`.
+
+Containers are updated by `podman-auto-update.timer`, which `just useradd` and
+`just useradd_template` enable for each new user. It runs every Saturday at
+04:00, set by the drop-in
+`/etc/systemd/user/podman-auto-update.timer.d/schedule.conf`. If the machine is
+off at that time, the update runs at the next boot. It only updates containers
+with `AutoUpdate=registry` in their quadlet, pulls their image again and
+restarts them if the image changed.
+
+Run `systemctl --user list-timers` to see the next run, `podman auto-update
+--dry-run` to see what would be updated and `just quadlet update` to update
+right away.
 
 === Kernel Modules
 

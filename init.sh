@@ -45,7 +45,8 @@ apt-get install -y -qq \
   git \
   wget \
   python3 \
-  nftables
+  nftables \
+  unattended-upgrades
 
 INSTALL_BIN_DIR="${INSTALL_BIN_DIR:-/usr/local/bin}"
 
@@ -173,6 +174,11 @@ cat >/etc/nftables.conf <<'EOF'
 include "/etc/nftables/podman.nft"
 EOF
 systemctl enable nftables.service
+
+# Unattended upgrades
+# Its config lives in /etc/apt/apt.conf.d and was copied with the repository.
+# The service runs the upgrade on shutdown, which InstallOnShutdown relies on.
+systemctl enable unattended-upgrades.service
 
 # ULA generation
 mkdir -p /etc/environment.d

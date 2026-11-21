@@ -1,5 +1,6 @@
 [Container]
 Image=docker.io/traefik/whoami
+AutoUpdate=registry
 PublishPort=[::1]:9000:80
 # Network access isn't strictly necessary, but otherwise it will use the guest address defined for pasta instead which might be confusing
 Network=whoami.network
