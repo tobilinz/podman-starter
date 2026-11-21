@@ -46,7 +46,11 @@ apt-get install -y -qq \
   wget \
   python3 \
   nftables \
-  unattended-upgrades
+  unattended-upgrades \
+  dbus \
+  dbus-user-session \
+  libpam-systemd \
+  systemd-container
 
 INSTALL_BIN_DIR="${INSTALL_BIN_DIR:-/usr/local/bin}"
 
@@ -129,6 +133,12 @@ install_binary \
 
 echo "Done."
 echo ""
+
+# -------------------------------------------
+# LoginD 
+# -------------------------------------------
+systemctl unmask systemd-logind
+systemctl start systemd-logind
 
 # -------------------------------------------
 # Repository installation
