@@ -10,9 +10,13 @@
 #     just module lock
 #
 # Recovery, if a needed module turns out to be missing: reboot. To also skip
-# the freeze on that boot, append to the kernel command line in GRUB:
+# the freeze on that boot, append to the kernel command line:
 #
 #     systemd.mask=lock-kernel-modules.service
+#
+# With GRUB, press 'e' at the boot menu. On a Raspberry Pi, add it to the
+# single line in /boot/firmware/cmdline.txt -- from another machine with the SD
+# card, if the Pi is unreachable.
 #
 # Then fix /etc/modules-load.d/podman-starter.conf and re-run the audit.
 
@@ -24,6 +28,11 @@ Documentation=man:proc_sys_kernel(5)
 After=systemd-modules-load.service
 After=nftables.service
 Requires=systemd-modules-load.service
+# udev loads hardware drivers in the background while boot continues. Without
+# waiting for it, a late driver (common on slow machines like a Raspberry Pi)
+# could be refused by the freeze. 'After=' alone does not start the unit.
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
 
 [Service]
 Type=oneshot

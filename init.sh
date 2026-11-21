@@ -2,6 +2,21 @@
 set -eu
 
 # -------------------------------------------
+# Architecture detection
+# -------------------------------------------
+# The userland architecture, not 'uname -m': a 32-bit Raspberry Pi OS runs a
+# 64-bit kernel, so the kernel reports aarch64 while the binaries must be armhf.
+ARCH="$(dpkg --print-architecture)"
+case "$ARCH" in
+  amd64) ARCH_TRIPLE='x86_64' ;;
+  arm64) ARCH_TRIPLE='aarch64' ;;
+  *)
+    echo "Error: unsupported architecture '$ARCH'. Only amd64 and arm64 are supported." >&2
+    exit 1
+    ;;
+esac
+
+# -------------------------------------------
 # Package update, upgrade, and installation
 # -------------------------------------------
 echo "Starting package update, upgrade, and installation..."
@@ -77,25 +92,37 @@ install_binary() (
 
 # Install Just
 # Temporary until next Debian release
+case "$ARCH" in
+  amd64) just_sha='4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d' ;;
+  arm64) just_sha='748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df' ;;
+esac
 install_binary \
-  'https://github.com/casey/just/releases/download/1.58.0/just-1.58.0-x86_64-unknown-linux-musl.tar.gz' \
-  '4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d' \
+  "https://github.com/casey/just/releases/download/1.58.0/just-1.58.0-$ARCH_TRIPLE-unknown-linux-musl.tar.gz" \
+  "$just_sha" \
   'just' \
   'tar -xzf "$archive" -C "$dest"'
 
 # Install BWS
 # See https://github.com/bitwarden/sdk-sm/releases (use 'bws CLI')
+case "$ARCH" in
+  amd64) bws_sha='ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860' ;;
+  arm64) bws_sha='18253757286e119d450133a87eb463bf8c1ce418ce24c834f4f250d60cba6f9e' ;;
+esac
 install_binary \
-  'https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-x86_64-unknown-linux-gnu-2.1.0.zip' \
-  'ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860' \
+  "https://github.com/bitwarden/sdk-sm/releases/download/bws-v2.1.0/bws-$ARCH_TRIPLE-unknown-linux-gnu-2.1.0.zip" \
+  "$bws_sha" \
   'bws' \
   'unzip -qq "$archive" -d "$dest"'
 
 # Install Proton Pass CLI
 # See https://github.com/protonpass/pass-cli/releases
+case "$ARCH" in
+  amd64) pass_cli_sha='3e9520fe79ab4698e03905c8bf0fff4889b3028975e832a5f801a9c82008b612' ;;
+  arm64) pass_cli_sha='43616b8c38b44dae702679b376726889a1f9dc767cf86932b29b03d89a93b283' ;;
+esac
 install_binary \
-  'https://github.com/protonpass/pass-cli/releases/download/2.7.1/pass-cli-linux-x86_64' \
-  '3e9520fe79ab4698e03905c8bf0fff4889b3028975e832a5f801a9c82008b612' \
+  "https://github.com/protonpass/pass-cli/releases/download/2.7.1/pass-cli-linux-$ARCH_TRIPLE" \
+  "$pass_cli_sha" \
   'pass-cli' \
   'mv "$archive" "$dest"'
 
@@ -179,6 +206,12 @@ if command -v update-initramfs >/dev/null 2>&1; then
   update-initramfs -u -k all || echo "Warning: could not rebuild the initramfs." >&2
 fi
 systemctl daemon-reload
+
+# Memory cgroup
+if ! grep -qw 'memory' /sys/fs/cgroup/cgroup.controllers 2>/dev/null; then
+  echo "Warning: the memory cgroup controller is disabled, so MemoryMax= in the quadlets has no effect." >&2
+  echo "On a Raspberry Pi, add 'cgroup_enable=memory' to /boot/firmware/cmdline.txt." >&2
+fi
 
 echo "Done."
 echo ""

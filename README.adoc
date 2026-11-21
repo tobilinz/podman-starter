@@ -1,6 +1,7 @@
 = Podman Starter
 
-Rootless podman template with IPv6 and IPv4 support for amd64 only.
+Rootless podman template with IPv6 and IPv4 support for amd64 and arm64
+(including the Raspberry Pi).
 
 
 == Features
@@ -15,7 +16,26 @@ Rootless podman template with IPv6 and IPv4 support for amd64 only.
 
 == Installation
 
-This project only supports Debian Linux and its derivatives.
+This project only supports Debian Linux and its derivatives on amd64 and arm64.
+32-bit systems (armhf) are not supported because Bitwarden and Proton Pass ship
+no CLI builds for them.
+
+=== Raspberry Pi
+
+Use the 64-bit Raspberry Pi OS Lite (or Debian arm64) on a Raspberry Pi 3 or
+newer.
+
+Check that the memory cgroup controller is enabled with
+`cat /sys/fs/cgroup/cgroup.controllers`. If `memory` is missing, `MemoryMax=`
+in the quadlets is silently ignored. Fix it by adding `cgroup_enable=memory` to
+the single line in `/boot/firmware/cmdline.txt` and rebooting. `init.sh` warns
+about this.
+
+Container images must have an arm64 variant. The bundled `caddy` and
+`traefik/whoami` images do.
+
+The kernel module configuration needs adjusting on a Pi, see
+<<Kernel Modules>>.
 
 === Command
 
@@ -131,7 +151,8 @@ loaded up front instead.
 | `/etc/modprobe.d/podman-starter-blacklist.conf`
 | Modules to deny. Each entry gets both a `blacklist` and an
 `install ... /bin/false` line, because `blacklist` alone still allows an
-explicit `modprobe`.
+explicit `modprobe`. Split into a common part that is active, and a VM part and
+a Raspberry Pi part that are commented out.
 
 | `/etc/systemd/system/lock-kernel-modules.service`
 | Sets `kernel.modules_disabled=1`, after which the kernel refuses every further
@@ -139,6 +160,28 @@ module load until the next boot. Installed but *not* enabled.
 |===
 
 Run `just module` as root for the available commands.
+
+==== Choosing the Machine Type
+
+Only the parts that are safe on every machine are active by default. Uncomment
+the one that matches yours:
+
+[cols="1,1"]
+|===
+| Machine | What to uncomment
+
+| VM or cloud server
+| The *Virtual machines* part of the blacklist: removable and legacy hardware,
+radios, sound and video.
+
+| Raspberry Pi
+| The blocks of the *Raspberry Pi* part of the blacklist that apply (Wi-Fi only
+on Ethernet, display only if you never attach a monitor), and the *Raspberry Pi*
+part of the allowlist.
+|===
+
+WARNING: Do not uncomment the VM part on a Raspberry Pi that boots from a USB
+drive or uses Wi-Fi. It denies `usb-storage`, `uas` and `cfg80211`.
 
 ==== Finding What Is Unnecessary
 
@@ -171,7 +214,10 @@ WARNING: `kernel.modules_disabled` is a one-way switch. After it is set, a
 module that is missing from the allowlist cannot be loaded for the rest of the
 uptime, and the service re-applies it on every boot. If something breaks, reboot
 with `systemd.mask=lock-kernel-modules.service` appended to the kernel command
-line, fix the allowlist, and re-run the audit.
+line, fix the allowlist, and re-run the audit. With GRUB, press `e` at the boot
+menu. On a Raspberry Pi, add it to the single line in
+`/boot/firmware/cmdline.txt`, from another machine with the SD card if the Pi
+is unreachable.
 
 ==== Bitwarden Secrets Manager (BWS)
 
