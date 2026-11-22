@@ -186,9 +186,14 @@ EOF
 systemctl enable nftables.service
 
 # Unattended upgrades
-# Its config lives in /etc/apt/apt.conf.d and was copied with the repository.
-# The service runs the upgrade on shutdown, which InstallOnShutdown relies on.
-systemctl enable unattended-upgrades.service
+# Some images, like DietPi, mask the apt timers.
+systemctl unmask apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service
+systemctl enable unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer
+eval "$(apt-config shell PERIODIC_ENABLE APT::Periodic::Enable)"
+if [ "${PERIODIC_ENABLE:-1}" = "0" ]; then
+  echo "Warning: APT::Periodic::Enable is 0, so no automatic updates will run." >&2
+  echo "Find the file setting it with 'grep -r Periodic::Enable /etc/apt/apt.conf.d/'." >&2
+fi
 
 # ULA generation
 mkdir -p /etc/environment.d

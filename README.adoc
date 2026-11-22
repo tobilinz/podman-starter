@@ -136,19 +136,27 @@ See `src/etc/skel.d/podman-starter/` as an example.
 === Automatic Updates
 
 `unattended-upgrades` installs updates from the Debian and Debian-Security
-archives. It is configured in `/etc/apt/apt.conf.d/50unattended-upgrades`,
-and `/etc/apt/apt.conf.d/20auto-upgrades` enables the daily run.
+archives, and on a Raspberry Pi also from archive.raspberrypi.com. It is
+configured in `/etc/apt/apt.conf.d/50unattended-upgrades`, and
+`/etc/apt/apt.conf.d/20auto-upgrades` enables it.
 
-Updates are downloaded daily but only installed when the machine shuts down
-(`InstallOnShutdown`). logind holds the shutdown for at most 30 seconds, so a
-large batch may take several reboots to finish installing. Unused dependencies
-and old kernels are removed afterwards.
+The package lists are refreshed daily by `apt-daily.timer`. Updates are
+installed every Saturday at 04:00 by `apt-daily-upgrade.timer`, set by the
+drop-in `/etc/systemd/system/apt-daily-upgrade.timer.d/schedule.conf`. The
+drop-in `/etc/systemd/system/apt-daily-upgrade.service.d/refresh-lists.conf`
+refreshes the package lists right before. If the machine is off at that time,
+the upgrade runs at the next boot. Unused dependencies and old kernels are
+removed afterwards.
 
-`Automatic-Reboot` (at 04:00, even with users logged in) only applies to
-updates installed in the background, so it has no effect while
-`InstallOnShutdown` is enabled.
+If an update needs a reboot, the machine reboots at 05:00 (`Automatic-Reboot`,
+even with users logged in). The hour in between lets the container updates
+below finish first. An upgrade that runs past 05:00 pushes the reboot to 05:00
+the next day.
 
-Run `unattended-upgrade --dry-run -d` as root to see what would be upgraded.
+Both times are in the server's local time zone, see `timedatectl`.
+
+Run `systemctl list-timers apt-daily-upgrade.timer` to see the next run and
+`unattended-upgrade --dry-run -d` as root to see what would be upgraded.
 The logs are in `/var/log/unattended-upgrades/`.
 
 Containers are updated by `podman-auto-update.timer`, which `just useradd` and
