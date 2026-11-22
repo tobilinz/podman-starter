@@ -182,8 +182,8 @@ loaded up front instead.
 | `/etc/modprobe.d/podman-starter-blacklist.conf`
 | Modules to deny. Each entry gets both a `blacklist` and an
 `install ... /bin/false` line, because `blacklist` alone still allows an
-explicit `modprobe`. Split into a common part that is active, and a VM part and
-a Raspberry Pi part that are commented out.
+explicit `modprobe`. Split into a common part that is active, and optional,
+VM, QEMU/KVM and Raspberry Pi parts that are commented out.
 
 | `/etc/systemd/system/lock-kernel-modules.service`
 | Sets `kernel.modules_disabled=1`, after which the kernel refuses every further
@@ -205,10 +205,20 @@ the one that matches yours:
 | The *Virtual machines* part of the blacklist: removable and legacy hardware,
 radios, sound and video.
 
+| QEMU/KVM guest (most VPS; `systemd-detect-virt` prints `kvm` or `qemu`)
+| The VM part above, plus the blocks of the *QEMU/KVM guests* part whose
+conditions hold. The IDE block makes a VM whose disk is emulated IDE
+unbootable, so check `lsblk -d` first.
+
 | Raspberry Pi
 | The blocks of the *Raspberry Pi* part of the blacklist that apply (Wi-Fi only
 on Ethernet, display only if you never attach a monitor), and the *Raspberry Pi*
 part of the allowlist.
+
+| Any
+| The *Optional* part of the blacklist, if the feature is unused: `binfmt_misc`
+runs images built for another CPU architecture. In the allowlist, the *Boot
+partition* block if `/boot/efi` or `/boot/firmware` is an automount.
 |===
 
 WARNING: Do not uncomment the VM part on a Raspberry Pi that boots from a USB
@@ -233,7 +243,10 @@ everything allowlisted.
 
 `just module unused` narrows it further by showing modules with a reference
 count of zero. Treat that as a hint, not proof -- `virtio_net` sits at zero on a
-machine that would not boot without it.
+machine that would not boot without it. One pattern there is reliable, though:
+a module at zero whose only user would be a module you already deny. Denying a
+module does not stop modprobe from loading its dependencies first, so those
+need their own entry -- `modprobe -n -v <module>` shows what a load pulls in.
 
 ==== Freezing
 
