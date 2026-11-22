@@ -226,7 +226,10 @@ box -- so it is found by measurement rather than guessing:
 The audit reports two lists. *Loaded but not on the allowlist* is your answer:
 those modules are present, and the ones that are not hardware or boot essentials
 are candidates for the blacklist. *Allowlisted but not loaded and not builtin*
-catches typos in the allowlist.
+catches typos in the allowlist. Modules listed in any other
+`/etc/modules-load.d/*.conf` file (say, `wireguard.conf`) count as allowlisted
+too, since they are also loaded before the freeze, and so do the dependencies of
+everything allowlisted.
 
 `just module unused` narrows it further by showing modules with a reference
 count of zero. Treat that as a hint, not proof -- `virtio_net` sits at zero on a

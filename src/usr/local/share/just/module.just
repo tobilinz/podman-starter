@@ -31,7 +31,31 @@ audit:
     normalize() { tr '-' '_' | sort -u; }
 
     loaded="$(lsmod | tail -n +2 | awk '{print $1}' | normalize)"
-    allowed="$(grep -vE '^\s*(#|$)' "$ALLOWLIST" | awk '{print $1}' | normalize)"
+    # Every modules-load.d file counts, not just ours: systemd-modules-load
+    # loads them all at boot, before the freeze. Same precedence as systemd: a
+    # name in /etc shadows it in /run, which shadows /usr/lib; a link to
+    # /dev/null masks it. Not 'systemd-analyze cat-config', which aborts on a
+    # dangling symlink -- Debian ships modules.conf -> ../modules.
+    conf_files() {
+        local dir file
+        local -A seen=()
+        for dir in /etc /run /usr/local/lib /usr/lib; do
+            for file in "$dir"/modules-load.d/*.conf; do
+                [[ -e "$file" ]] || continue
+                [[ -v "seen[${file##*/}]" ]] && continue
+                seen["${file##*/}"]=1
+                [[ "$(readlink -f "$file")" == /dev/null ]] && continue
+                echo "$file"
+            done
+        done
+    }
+    allowed="$(conf_files | xargs -r -d '\n' cat \
+        | grep -vE '^\s*([#;]|$)' | awk '{print $1}' | normalize)"
+    # Their dependencies are loaded along with them. -D is a dry run, so it
+    # works while loading is frozen.
+    deps="$(for mod in $allowed; do
+        modprobe -D "$mod" 2>/dev/null || true
+    done | awk '$1 == "insmod" {print $2}' | sed 's|.*/||; s|\.ko.*$||' | normalize)"
     builtin_file="/lib/modules/$(uname -r)/modules.builtin"
     if [[ -r "$builtin_file" ]]; then
         builtin="$(sed 's|.*/||; s|\.ko$||' <"$builtin_file" | normalize)"
@@ -43,7 +67,7 @@ audit:
     fi
 
     # Loaded, but nothing in this project asked for it.
-    unexpected="$(comm -23 <(echo "$loaded") <(echo "$allowed"))"
+    unexpected="$(comm -23 <(echo "$loaded") <(printf '%s\n%s\n' "$allowed" "$deps" | normalize))"
 
     # On the allowlist, but absent from lsmod and not builtin: a typo, or a
     # module this kernel does not have.
@@ -75,8 +99,9 @@ audit:
         echo '  These are hardware, filesystem and boot modules for this specific'
         echo '  machine. Anything here that is genuinely unnecessary belongs in'
         echo "  $BLACKLIST."
-        echo '  Anything needed but missing from the allowlist must be added there'
-        echo '  before locking, or it will be unavailable after the next reboot.'
+        echo '  Anything needed but missing from the allowlist must be added to it'
+        echo '  (or to any other /etc/modules-load.d/*.conf) before locking, or it'
+        echo '  will be unavailable after the next reboot.'
         echo ''
     fi
 
