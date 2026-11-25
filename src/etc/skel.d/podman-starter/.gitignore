@@ -1,0 +1,17 @@
+# Ignore everything and only allow the template files below. A parent directory
+# has to be allowed before anything inside it can be.
+
+/*
+
+!/.gitignore
+!/justfile
+
+!/.config/
+/.config/*
+!/.config/containers/
+
+!/.local/
+/.local/*
+!/.local/share/
+/.local/share/*
+!/.local/share/just/
