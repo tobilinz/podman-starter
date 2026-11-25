@@ -116,7 +116,7 @@ join() {
     echo "${out%, }"
 }
 
-# ask <options> <prompt...>: sets reply to yes, no or partially
+# ask <options> <prompt...>: sets reply to yes, no, partially or diff
 ask() {
     local options="$1" input
     shift
@@ -133,6 +133,12 @@ ask() {
             p | partially)
                 if [[ "$options" == *partially* ]]; then
                     reply=partially
+                    return
+                fi
+                ;;
+            d | diff)
+                if [[ "$options" == *diff* ]]; then
+                    reply='diff'
                     return
                 fi
                 ;;
@@ -271,7 +277,6 @@ decide() {
         done
     else
         skipped_files+=("$@")
-        show_diffs "$@" | less -FRX || true
     fi
 }
 
@@ -281,21 +286,28 @@ walk() {
     base="$(collapse "$node")"
 
     if [[ -v "status[$base]" ]]; then
-        case "${status[$base]}" in
-            removed)
-                ask yes,no \
-                    "Would you like to delete ${BOLD}$base${NORMAL}" \
-                    "${DIM}(removed from the repo)${NORMAL}?"
-                ;;
-            new)
-                ask yes,no \
-                    "Would you like to update ${BOLD}$base${NORMAL}" \
-                    "${DIM}(new)${NORMAL}?"
-                ;;
-            *)
-                ask yes,no "Would you like to update ${BOLD}$base${NORMAL}?"
-                ;;
-        esac
+        local options=yes,no,diff
+        while true; do
+            case "${status[$base]}" in
+                removed)
+                    ask "$options" \
+                        "Would you like to delete ${BOLD}$base${NORMAL}" \
+                        "${DIM}(removed from the repo)${NORMAL}?"
+                    ;;
+                new)
+                    ask "$options" \
+                        "Would you like to update ${BOLD}$base${NORMAL}" \
+                        "${DIM}(new)${NORMAL}?"
+                    ;;
+                *)
+                    ask "$options" \
+                        "Would you like to update ${BOLD}$base${NORMAL}?"
+                    ;;
+            esac
+            [[ "$reply" == diff ]] || break
+            show_diffs "$base" | less -FRX || true
+            options=yes,no
+        done
         decide "$reply" "$base"
         return
     fi
@@ -322,8 +334,8 @@ walk() {
 # Questions, nothing is changed yet
 # ------------------------------------------------------------------------------
 
-echo -e "${DIM}Answer y(es), n(o) or p(artially). Nothing changes until" \
-    "you confirm at the end.${NORMAL}"
+echo -e "${DIM}Answer y(es), n(o), p(artially) or d(iff). Nothing changes" \
+    "until you confirm at the end.${NORMAL}"
 echo ''
 
 install_packages=()

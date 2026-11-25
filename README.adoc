@@ -161,9 +161,9 @@ It clones the repository and compares it with the system:
 It first asks about the packages, then walks through the changed files from `/`
 down. Each directory question lists what it includes and can be answered with
 `yes` or `no` for everything in it, or `partially` to ask about each entry on
-its own. Answering `no` shows the diff of what is skipped. Nothing changes until
-you confirm the summary at the end, so stopping halfway (or Ctrl+C) leaves the
-system as it was.
+its own. A question about a single file can also be answered with `diff` to see
+its changes before deciding. Nothing changes until you confirm the summary at
+the end, so stopping halfway (or Ctrl+C) leaves the system as it was.
 
 After the update, it shows how `init.sh` changed since the installed commit and
 a todo list, for example to reload systemd or restart nftables. Configuration
