@@ -1,0 +1,26 @@
+# Apt packages that init.sh installs and 'just update' keeps in sync.
+# One package per line, '#' starts a comment.
+
+# Podman
+podman
+passt
+uidmap
+aardvark-dns
+
+# General
+vim
+less
+ripgrep
+jq
+unzip
+rsync
+git
+wget
+python3
+procps
+nftables
+unattended-upgrades
+dbus
+dbus-user-session
+libpam-systemd
+systemd-container

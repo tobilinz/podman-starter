@@ -5,7 +5,7 @@ set -eu
 # Architecture detection
 # ------------------------------------------------------------------------------
 #
-# The userland architecture, not 'uname -m': a 32-bit Raspberry Pi OS runs a
+# The userland architecture, not 'uname -m': a 32-bit ARM OS image may run a
 # 64-bit kernel, so the kernel reports aarch64 while the binaries must be armhf.
 
 ARCH="$(dpkg --print-architecture)"
@@ -33,31 +33,20 @@ apt-get upgrade -y -qq \
   -o Dpkg::Options::="--force-confdef" \
   -o Dpkg::Options::="--force-confold"
 
-# Podman
-apt-get install -y -qq \
-  podman \
-  passt \
-  uidmap \
-  aardvark-dns
+# The package list comes from the repository, so git has to come first
+apt-get install -y -qq git
 
-# General
-apt-get install -y -qq \
-  vim \
-  ripgrep \
-  jq \
-  unzip \
-  rsync \
-  systemd-container \
-  git \
-  wget \
-  python3 \
-  procps \
-  nftables \
-  unattended-upgrades \
-  dbus \
-  dbus-user-session \
-  libpam-systemd \
-  systemd-container
+BRANCH="${BRANCH:-main}"
+REPO_URL="${REPO_URL:-https://codeberg.org/tobilinz/podman-starter}"
+
+CLONE="$(mktemp -d)"
+trap 'rm -rf "$CLONE"' 0
+trap 'exit 1' HUP INT TERM
+
+git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
+
+# Packages, without the comments and blank lines of packages.txt
+sed 's/#.*//' "$CLONE/packages.txt" | xargs apt-get install -y -qq
 
 INSTALL_BIN_DIR="${INSTALL_BIN_DIR:-/usr/local/bin}"
 
@@ -173,17 +162,14 @@ systemctl start systemd-logind
 
 echo "Starting repository installation..."
 
-BRANCH="${BRANCH:-main}"
-REPO_URL="${REPO_URL:-https://codeberg.org/tobilinz/podman-starter}"
-
-CLONE="$(mktemp -d)"
-trap 'rm -rf "$CLONE"' 0
-
-git clone --branch "$BRANCH" --depth 1 "$REPO_URL.git" "$CLONE"
 rsync -a "$CLONE"/src/ /
 
+# 'just update' compares against this commit
+mkdir -p /var/lib/podman-starter
+git -C "$CLONE" rev-parse HEAD >/var/lib/podman-starter/commit
+
 rm -rf "$CLONE"
-trap - 0
+trap - 0 HUP INT TERM
 
 echo "Done."
 echo ""
@@ -275,8 +261,8 @@ systemctl daemon-reload
 if ! grep -qw 'memory' /sys/fs/cgroup/cgroup.controllers 2>/dev/null; then
   echo "Warning: the memory cgroup controller is disabled," \
     "so MemoryMax= in the quadlets has no effect." >&2
-  echo "On a Raspberry Pi," \
-    "add 'cgroup_enable=memory' to /boot/firmware/cmdline.txt." >&2
+  echo "Add 'cgroup_enable=memory' to the kernel command line" \
+    "(on a Raspberry Pi: /boot/firmware/cmdline.txt)." >&2
 fi
 
 echo "Done."

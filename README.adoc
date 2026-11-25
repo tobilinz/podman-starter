@@ -1,14 +1,15 @@
 = Podman Starter
 
 Rootless podman template with IPv6 and IPv4 support for amd64 and arm64
-(including the Raspberry Pi).
+(including ARM single-board computers).
 
 
 == Features
 
 - script that installs and configures podman and networking for a rootless
   setup
-- root user justfile to simplify adding more user accounts
+- root user justfile to simplify adding more user accounts and to update to
+  newer versions of this project interactively
 - user skeleton with helper just commands and pre-configured podman services
   (caddy and whoami)
 - bitwarden and proton pass secrets driver
@@ -23,21 +24,21 @@ This project only supports Debian Linux and its derivatives on amd64 and arm64.
 32-bit systems (armhf) are not supported because Bitwarden and Proton Pass ship
 no CLI builds for them.
 
-=== Raspberry Pi
+=== Single-Board Computers
 
-Use the 64-bit Raspberry Pi OS Lite (or Debian arm64) on a Raspberry Pi 3 or
-newer.
+Use a 64-bit OS image (Debian arm64 or the board vendor's arm64 image) on a
+board with a 64-bit CPU.
 
 Check that the memory cgroup controller is enabled with
 `cat /sys/fs/cgroup/cgroup.controllers`. If `memory` is missing, `MemoryMax=`
 in the quadlets is silently ignored. Fix it by adding `cgroup_enable=memory` to
-the single line in `/boot/firmware/cmdline.txt` and rebooting. `init.sh` warns
-about this.
+the kernel command line and rebooting. On a Raspberry Pi, that is the single
+line in `/boot/firmware/cmdline.txt`. `init.sh` warns about this.
 
 Container images must have an arm64 variant. The bundled `caddy` and
 `traefik/whoami` images do.
 
-The kernel module configuration needs adjusting on a Pi, see
+The kernel module configuration needs adjusting on a single-board computer, see
 <<Kernel Modules>>.
 
 === Command
@@ -55,6 +56,10 @@ password login impossible.
 
 The server will restart when the script finishes. To disable this, set
 REBOOT="false".
+
+The script clones this repository (`REPO_URL`, branch `BRANCH`), installs the
+apt packages listed in `packages.txt`, copies `src/` to `/` and records the
+installed commit in `/var/lib/podman-starter/commit`.
 
 Do `infocmp -x xterm-ghostty | ssh -p 2222 USER@YOUR_ACTUAL_IPV6 "tic -x -"`
 locally.
@@ -115,6 +120,45 @@ directory and their subuid and subgid ranges. Container images and volumes live
 in the home directory and are deleted too. Only users with a home directory
 under `/home/` can be deleted.
 
+=== Updating
+
+As the root user, run `just update` to update to the latest version of this
+project. `--repo <url>` and `--branch <branch>` select another source, the same
+way `REPO_URL` and `BRANCH` do for `init.sh`.
+
+It clones the repository and compares it with the system:
+
+- files under `src/` that are new or differ from the local copy in content or
+  mode
+- files removed from the repository since the installed commit that still
+  exist locally
+- packages in `packages.txt` that are not installed
+- packages dropped from `packages.txt` since the installed commit that are
+  still installed
+
+It first asks about the packages, then walks through the changed files from `/`
+down. Each directory question lists what it includes and can be answered with
+`yes` or `no` for everything in it, or `partially` to ask about each entry on
+its own. Answering `no` shows the diff of what is skipped. Nothing changes until
+you confirm the summary at the end, so stopping halfway (or Ctrl+C) leaves the
+system as it was.
+
+After the update, it shows how `init.sh` changed since the installed commit and
+a todo list, for example to reload systemd or restart nftables. Configuration
+that `init.sh` writes itself, like the SSH hardening, is not updated
+automatically.
+
+The installed commit is stored in `/var/lib/podman-starter/commit`. Without it,
+removed files and dropped packages are not detected and the whole `init.sh` is
+shown instead of its changes. Skipped removed files and dropped packages are
+not offered again by later updates.
+
+Not covered:
+
+- `just`, `bws` and `pass-cli`, which `init.sh` downloads. Compare their
+  versions with the ones in `init.sh`.
+- the homes of existing users, which were created from `/etc/skel.d/`.
+
 === Configuring Podman Services using non Root Users
 
 ==== Just
@@ -171,7 +215,7 @@ See `src/etc/skel.d/podman-starter/` as an example.
 === Automatic Updates
 
 `unattended-upgrades` installs updates from the Debian and Debian-Security
-archives, and on a Raspberry Pi also from archive.raspberrypi.com. It is
+archives, and on Raspberry Pi OS also from archive.raspberrypi.com. It is
 configured in `/etc/apt/apt.conf.d/50unattended-upgrades`, and
 `/etc/apt/apt.conf.d/20auto-upgrades` enables it.
 
@@ -263,8 +307,8 @@ runs images built for another CPU architecture. In the allowlist, the *Boot
 partition* block if `/boot/efi` or `/boot/firmware` is an automount.
 |===
 
-WARNING: Do not uncomment the VM part on a Raspberry Pi that boots from a USB
-drive or uses Wi-Fi. It denies `usb-storage`, `uas` and `cfg80211`.
+WARNING: Do not uncomment the VM part on a machine that boots from a USB drive
+or uses Wi-Fi. It denies `usb-storage`, `uas` and `cfg80211`.
 
 ==== Finding What Is Unnecessary
 
@@ -305,8 +349,8 @@ uptime, and the service re-applies it on every boot. If something breaks, reboot
 with `systemd.mask=lock-kernel-modules.service` appended to the kernel command
 line, fix the allowlist, and re-run the audit. With GRUB, press `e` at the boot
 menu. On a Raspberry Pi, add it to the single line in
-`/boot/firmware/cmdline.txt`, from another machine with the SD card if the Pi
-is unreachable.
+`/boot/firmware/cmdline.txt`, from another machine with the SD card if the
+board is unreachable.
 
 ==== Bitwarden Secrets Manager (BWS)
 
