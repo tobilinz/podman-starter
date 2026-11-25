@@ -34,7 +34,8 @@ useradd $username $template="" $branch="" $id="" $subidrange="": (check-id id) (
         subidrange="$({{ this }} next-subidrange)"
     fi
 
-    opts=(-m -s '/bin/bash' -K HOME_MODE=0700 -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0)
+    opts=(-m -s '/bin/bash' -K HOME_MODE=0700
+        -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0)
     if [[ -n "$template" ]]; then
         opts+=(-k '/etc/skel')
     else
@@ -53,9 +54,11 @@ useradd $username $template="" $branch="" $id="" $subidrange="": (check-id id) (
     usermod --add-subuids "$subidrange" --add-subgids "$subidrange" "$username"
 
     # Clone before the user manager starts so that it picks up the quadlets
-    if [[ -n "$template" ]] && ! {{ this }} clone-template "$username" "$template" "$branch"; then
+    if [[ -n "$template" ]] &&
+        ! {{ this }} clone-template "$username" "$template" "$branch"; then
         echo "Cloning the template failed, removing '$username' again." >&2
-        userdel -r "$username" 2>/dev/null || echo "Could not remove '$username'." >&2
+        userdel -r "$username" 2>/dev/null ||
+            echo "Could not remove '$username'." >&2
         exit 1
     fi
 
@@ -91,16 +94,18 @@ check-subidrange $subidrange:
     fi
     for file in /etc/subuid /etc/subgid; do
         [[ -f "$file" ]] || continue
-        overlap="$(awk -F: -v first="$first" -v last="$last" \
-            '$2 <= last && $2 + $3 - 1 >= first { print $1 ":" $2 ":" $3 }' "$file")"
+        overlap="$(awk -F: -v first="$first" -v last="$last" '
+            $2 <= last && $2 + $3 - 1 >= first { print $1 ":" $2 ":" $3 }
+        ' "$file")"
         if [[ -n "$overlap" ]]; then
-            echo "Subid range '$subidrange' overlaps with these entries in $file:" >&2
+            echo "Subid range '$subidrange' overlaps" \
+                "with these entries in $file:" >&2
             echo "$overlap" >&2
             exit 1
         fi
     done
 
-# Print the lowest range of SUB_UID_COUNT IDs that is free in both /etc/subuid and /etc/subgid
+# Print the lowest free range of SUB_UID_COUNT IDs in /etc/subuid and subgid
 [private]
 [script]
 next-subidrange:
@@ -110,7 +115,10 @@ next-subidrange:
         $1 == "SUB_UID_MIN" { min = $2 }
         $1 == "SUB_UID_MAX" { max = $2 }
         $1 == "SUB_UID_COUNT" { count = $2 }
-        END { print (min ? min : 100000), (max ? max : 600100000), (count ? count : 65536) }
+        END {
+            print (min ? min : 100000), (max ? max : 600100000),
+                (count ? count : 65536)
+        }
     ' /etc/login.defs)
 
     { cat /etc/subuid /etc/subgid 2>/dev/null || true; } \
@@ -122,25 +130,30 @@ next-subidrange:
             { first = $2 + 1 }
             END {
                 if (first + count - 1 > max) {
-                    print "No free range of " count " subordinate IDs below " max "." > "/dev/stderr"
+                    print "No free range of " count \
+                        " subordinate IDs below " max "." > "/dev/stderr"
                     exit 1
                 }
                 print first "-" (first + count - 1)
             }
         '
 
-# Fail unless the user exists, is not root and has a home directory under /home/
+# Fail unless the user exists, is not root and has its home under /home/
 [private]
 [script]
 check-user $username:
     set -euo pipefail
 
-    getent passwd "$username" >/dev/null || { echo "User '$username' does not exist." >&2; exit 1; }
+    getent passwd "$username" >/dev/null || {
+        echo "User '$username' does not exist." >&2
+        exit 1
+    }
     user_home="$(getent passwd "$username" | cut -d: -f6)"
     case "$user_home" in
         /home/?*) ;;
         *)
-            echo "Refusing to operate on '$username' with home directory '$user_home'." >&2
+            echo "Refusing to operate on '$username'" \
+                "with home directory '$user_home'." >&2
             exit 1
             ;;
     esac
@@ -197,7 +210,10 @@ enable-timer $username:
         [ -S "/run/user/$uid/bus" ] && break
         sleep 0.1
     done
-    [ -S "/run/user/$uid/bus" ] || { echo "User manager for '$username' did not start." >&2; exit 1; }
+    [ -S "/run/user/$uid/bus" ] || {
+        echo "User manager for '$username' did not start." >&2
+        exit 1
+    }
 
     runuser -u "$username" -- env \
         XDG_RUNTIME_DIR="/run/user/$uid" \

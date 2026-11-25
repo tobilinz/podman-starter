@@ -30,7 +30,8 @@ dry-run: reload
 analyze $service: reload
     set -euo pipefail
 
-    units="$(systemctl --user list-unit-files --type=service "$service*.service" -q | awk '{print $1}')"
+    units="$(systemctl --user list-unit-files --type=service \
+        "$service*.service" -q | awk '{print $1}')"
 
     if [[ -n "$units" ]]; then
         echo 'Verifying: '
@@ -73,7 +74,8 @@ stop $volumes="false":
 stop-containers:
     set -euo pipefail
 
-    containers=$(podman container ls --format '{{{{.Names}}' | sed 's/^systemd-//')
+    containers=$(podman container ls --format '{{{{.Names}}' |
+        sed 's/^systemd-//')
     [ -n "$containers" ] || { echo 'No containers active.'; exit 0; }
     for service in $containers; do
         systemctl --user stop "${service}.service"
@@ -87,13 +89,18 @@ stop-networks $no_destroy="false":
     shopt -s nullglob
 
     files=("$CONTAINERS/systemd"/*.network)
-    if [ ${#files[@]} -eq 0 ]; then echo 'No network quadlets found.'; exit 0; fi
+    if [ ${#files[@]} -eq 0 ]; then
+        echo 'No network quadlets found.'
+        exit 0
+    fi
 
     for file_path in "${files[@]}"; do
         name="$(basename "$file_path" .network)"
 
         unit="${name}-network.service"
-        network="$(sed -nE 's/^[[:space:]]*NetworkName[[:space:]]*=[[:space:]]*(.+)$/\1/p' "$file_path" | tail -n1)"
+        network="$(sed -nE \
+            's/^[[:space:]]*NetworkName[[:space:]]*=[[:space:]]*(.+)$/\1/p' \
+            "$file_path" | tail -n1)"
         network="${network:-systemd-$name}"
 
         systemctl --user stop "$unit"
@@ -110,13 +117,18 @@ stop-volumes:
     shopt -s nullglob
 
     files=("$CONTAINERS/systemd"/*.volume)
-    if [ ${#files[@]} -eq 0 ]; then echo 'No volume quadlets found.'; exit 0; fi
+    if [ ${#files[@]} -eq 0 ]; then
+        echo 'No volume quadlets found.'
+        exit 0
+    fi
 
     for file_path in "${files[@]}"; do
         name="$(basename "$file_path" .volume)"
 
         unit="${name}-volume.service"
-        volume="$(sed -nE 's/^[[:space:]]*VolumeName[[:space:]]*=[[:space:]]*(.+)$/\1/p' "$file_path" | tail -n1)"
+        volume="$(sed -nE \
+            's/^[[:space:]]*VolumeName[[:space:]]*=[[:space:]]*(.+)$/\1/p' \
+            "$file_path" | tail -n1)"
         volume="${volume:-systemd-$name}"
 
         systemctl --user stop "$unit"
@@ -131,9 +143,12 @@ stop-volumes:
 list-services: reload
     set -euo pipefail
 
-    containers=$(podman container ls --format '{{{{.Names}}' | sed 's/^systemd-//')
-    networks=$(podman network ls --format '{{{{.Name}}' | sed 's/^systemd-//')
-    volumes=$(podman volume ls --format '{{{{.Name}}' | sed 's/^systemd-//')
+    containers=$(podman container ls --format '{{{{.Names}}' |
+        sed 's/^systemd-//')
+    networks=$(podman network ls --format '{{{{.Name}}' |
+        sed 's/^systemd-//')
+    volumes=$(podman volume ls --format '{{{{.Name}}' |
+        sed 's/^systemd-//')
 
     echo -e 'Services currently running in podman: '
     echo -e "Containers:\n$containers\nNetworks:\n$networks\nVolumes:\n$volumes"

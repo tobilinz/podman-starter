@@ -55,7 +55,8 @@ audit:
     # works while loading is frozen.
     deps="$(for mod in $allowed; do
         modprobe -D "$mod" 2>/dev/null || true
-    done | awk '$1 == "insmod" {print $2}' | sed 's|.*/||; s|\.ko.*$||' | normalize)"
+    done | awk '$1 == "insmod" {print $2}' \
+        | sed 's|.*/||; s|\.ko.*$||' | normalize)"
     builtin_file="/lib/modules/$(uname -r)/modules.builtin"
     if [[ -r "$builtin_file" ]]; then
         builtin="$(sed 's|.*/||; s|\.ko$||' <"$builtin_file" | normalize)"
@@ -67,7 +68,8 @@ audit:
     fi
 
     # Loaded, but nothing in this project asked for it.
-    unexpected="$(comm -23 <(echo "$loaded") <(printf '%s\n%s\n' "$allowed" "$deps" | normalize))"
+    unexpected="$(comm -23 <(echo "$loaded") \
+        <(printf '%s\n%s\n' "$allowed" "$deps" | normalize))"
 
     # On the allowlist, but absent from lsmod and not builtin: a typo, or a
     # module this kernel does not have.
@@ -79,7 +81,8 @@ audit:
     if [[ -n "$missing" ]]; then
         echo -e "${RED}Allowlisted but not loaded and not builtin:${NORMAL}"
         echo "$missing" | sed 's/^/  /'
-        echo '  -> Check for typos. Locking now would be safe, but these entries'
+        echo '  -> Check for typos. Locking now would be safe,' \
+            'but these entries'
         echo '     are doing nothing.'
         echo ''
         status=1
@@ -96,17 +99,21 @@ audit:
             printf '  %-28s %s\n' "$mod" "${info:-?}"
         done <<<"$unexpected"
         echo ''
-        echo '  These are hardware, filesystem and boot modules for this specific'
+        echo '  These are hardware, filesystem and boot modules' \
+            'for this specific'
         echo '  machine. Anything here that is genuinely unnecessary belongs in'
         echo "  $BLACKLIST."
-        echo '  Anything needed but missing from the allowlist must be added to it'
-        echo '  (or to any other /etc/modules-load.d/*.conf) before locking, or it'
+        echo '  Anything needed but missing from the allowlist' \
+            'must be added to it'
+        echo '  (or to any other /etc/modules-load.d/*.conf)' \
+            'before locking, or it'
         echo '  will be unavailable after the next reboot.'
         echo ''
     fi
 
     if [[ -z "$missing" && -z "$unexpected" ]]; then
-        echo -e "${GREEN}Loaded module set matches the allowlist exactly.${NORMAL}"
+        echo -e "${GREEN}Loaded module set matches the allowlist" \
+            "exactly.${NORMAL}"
         echo ''
     fi
 
@@ -137,7 +144,8 @@ status:
     count="$(lsmod | tail -n +2 | wc -l)"
 
     if [[ "$(sysctl -n kernel.modules_disabled)" == '1' ]]; then
-        echo -e "${GREEN}Module loading is frozen${NORMAL} ($count loaded, no further loads possible)."
+        echo -e "${GREEN}Module loading is frozen${NORMAL}" \
+            "($count loaded, no further loads possible)."
     else
         echo -e "${YELLOW}Module loading is open${NORMAL} ($count loaded)."
     fi
@@ -167,4 +175,5 @@ unlock:
     systemctl disable "$LOCK_UNIT"
 
     echo 'Disabled for future boots.'
-    echo 'The running kernel stays frozen until you reboot -- the switch is one-way.'
+    echo 'The running kernel stays frozen until you reboot --' \
+        'the switch is one-way.'

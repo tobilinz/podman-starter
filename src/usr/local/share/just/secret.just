@@ -13,10 +13,12 @@ default:
     echo ''
     echo "Secret files have to be named 'secrets' and be placed in $CONTAINERS."
     echo 'They consist of one KEY=COMMAND pair per line.'
-    echo 'Where KEY is the key of the secret and COMMAND is a command to execute to generate the secret.'
+    echo 'Where KEY is the key of the secret and COMMAND is a command' \
+        'to execute to generate the secret.'
     echo 'COMMAND can be one of the following:'
     echo '- manual: Forces the user to manually set the secret'
-    echo '- random NUMBER: Generate a base64 encoded secret that is NUMBER characters long. Default for NUMBER: 32'
+    echo '- random NUMBER: Generate a base64 encoded secret' \
+        'that is NUMBER characters long. Default for NUMBER: 32'
     echo '- Any arbitrary command'
 
 # List all secrets
@@ -72,7 +74,8 @@ set_manual $name $local="false":
         local_flag=(--local)
     fi
 
-    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "${local_flag[@]}"
+    printf '%s' "$secret_value" |
+        {{ this }} set_direct "$name" "${local_flag[@]}"
 
 # Set a secret to a random base64url string automatically
 [arg("name", help="Secret name")]
@@ -82,15 +85,18 @@ set_manual $name $local="false":
 set_random $name $character_count="32" $local="false":
     set -euo pipefail
 
-    # Can't use openssl because it inserts newlines past a certain character count. Those break how podman stores secrets.
-    secret_value="$(head -c "$character_count" < /dev/urandom | basenc -w 0 --base64url | head -c "$character_count")"
+    # Can't use openssl because it inserts newlines past a certain character
+    # count. Those break how podman stores secrets.
+    secret_value="$(head -c "$character_count" < /dev/urandom |
+        basenc -w 0 --base64url | head -c "$character_count")"
 
     local_flag=()
     if [[ "$local" == 'true' ]]; then
         local_flag=(--local)
     fi
 
-    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "${local_flag[@]}"
+    printf '%s' "$secret_value" |
+        {{ this }} set_direct "$name" "${local_flag[@]}"
 
 # Set a secret to stdout of an arbitrary command
 [arg("name", help="Secret name")]
@@ -107,7 +113,8 @@ set_arbitrary $name $command $local="false":
         local_flag=(--local)
     fi
 
-    printf '%s' "$secret_value" | {{ this }} set_direct "$name" "${local_flag[@]}"
+    printf '%s' "$secret_value" |
+        {{ this }} set_direct "$name" "${local_flag[@]}"
 
 # Set a secret using its generator function defined in the 'secrets' file
 [arg("name", help="Secret name")]
@@ -130,15 +137,19 @@ init $name $local="false":
     if [[ "$command" == 'manual' ]]; then
         {{ this }} set_manual "$name" "${local_flag[@]}"
     elif [[ "$command" =~ ^random([[:space:]]+([1-9][0-9]*))?$ ]]; then
-        {{ this }} set_random "$name" "${BASH_REMATCH[2]:-32}" "${local_flag[@]}"
+        {{ this }} set_random "$name" "${BASH_REMATCH[2]:-32}" \
+            "${local_flag[@]}"
     else
-        echo "To generate {{ name }}, the following command will be executed: $command"
+        echo "To generate {{ name }}," \
+            "the following command will be executed: $command"
         read -rp 'Do you want to execute that command? [y/N] ' response
 
         if [[ "$response" =~ ^[Yy]$ ]]; then
             {{ this }} set_arbitrary "$name" "$command" "${local_flag[@]}"
         else
-            read -rp 'Do you want to set that secret (m)anually, (r)andomly or (n)ot at all instead? [M/r/n] ' response
+            prompt='Do you want to set that secret (m)anually, (r)andomly'
+            prompt+=' or (n)ot at all instead? [M/r/n] '
+            read -rp "$prompt" response
 
             if [[ "$response" =~ ^[Mm]$ ]]; then
                 {{ this }} set_manual "$name" "${local_flag[@]}"
@@ -170,7 +181,8 @@ set_direct $name $local="false" $pull="false":
         driver_opts=''
     else
         driver='shell'
-        driver_opts="list=$DRIVER_FILE list,lookup=$DRIVER_FILE lookup,store=$DRIVER_FILE store,delete=$DRIVER_FILE delete"
+        driver_opts="list=$DRIVER_FILE list,lookup=$DRIVER_FILE lookup"
+        driver_opts+=",store=$DRIVER_FILE store,delete=$DRIVER_FILE delete"
     fi
 
     export PULL_EXISTING="$pull"

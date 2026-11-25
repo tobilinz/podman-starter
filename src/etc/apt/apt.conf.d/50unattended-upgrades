@@ -1,10 +1,10 @@
 Unattended-Upgrade::Origins-Pattern {
-        "origin=Debian,codename=${distro_codename},label=Debian";
-        "origin=Debian,codename=${distro_codename},label=Debian-Security";
-        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
-        // Raspberry Pi OS ships its kernel and firmware from archive.raspberrypi.com.
-        // Matches nothing on plain Debian.
-        "origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation";
+    "origin=Debian,codename=${distro_codename},label=Debian";
+    "origin=Debian,codename=${distro_codename},label=Debian-Security";
+    "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+    // Raspberry Pi OS ships its kernel and firmware from
+    // archive.raspberrypi.com. Matches nothing on plain Debian.
+    "origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation";
 };
 
 Unattended-Upgrade::MinimalSteps "true";

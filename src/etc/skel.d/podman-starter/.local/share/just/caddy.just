@@ -11,7 +11,8 @@ default:
 
 # Run a caddy command by spinning up a separate caddy instance
 run *command:
-    podman run --rm -v="$CONTAINERS/config/Caddyfile:/etc/caddy/Caddyfile" -w=/etc/caddy docker.io/library/caddy:2-alpine caddy {{ command }}
+    podman run --rm -v="$CONTAINERS/config/Caddyfile:/etc/caddy/Caddyfile" \
+        -w=/etc/caddy docker.io/library/caddy:2-alpine caddy {{ command }}
 
 # Format the caddyfile
 fmt: (run "fmt --overwrite")

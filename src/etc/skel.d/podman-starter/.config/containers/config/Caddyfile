@@ -25,21 +25,21 @@
 
 caddy.{$DOMAIN} {
   import base
-  import security_headers 
+  import security_headers
 
   respond "Hello World!"
 }
 
 {$DOMAIN} {
   import base
-  import security_headers 
+  import security_headers
 
   file_server
 }
 
 whoami.{$DOMAIN} {
   import base
-  import security_headers 
+  import security_headers
 
   reverse_proxy http://host.containers.internal:9000
 }
