@@ -76,15 +76,35 @@ this host by default.
 
 === Creating New Users
 
-==== Empty 
-
 As the root user, run `just useradd <username>`
 
 This will add a new user with some example containers (caddy and traefik/whoami).
 
-==== From Template
+If you have a git repository of the stow directory, use it as a template
+instead with `just useradd <username> --template <git_url>`. `--branch <ref>`
+checks out a branch, tag or commit other than the repository's default branch.
+If cloning fails, the user is removed again.
 
-If you have a git repository of the stow directory, you can easily use that as a template using `just useradd_template <username> <git_url>`
+`--id <id>` sets the UID and the GID of the user's group, for example to keep
+file ownership the same across machines.
+
+Every user gets the same range of subordinate IDs in `/etc/subuid` and
+`/etc/subgid`, which rootless podman needs. By default it is the lowest free
+range of `SUB_UID_COUNT` IDs (65536) between `SUB_UID_MIN` and `SUB_UID_MAX` in
+`/etc/login.defs`. `--subidrange <first>-<last>` sets it explicitly instead, for
+example `--subidrange 200000-265535`. It must not overlap with any other user's
+range, and most images need at least 65536 IDs.
+
+=== Deleting Users
+
+As the root user, run `just userdel <username>`. It does not ask for
+confirmation.
+
+This stops the user's containers and services, ends their login sessions, kills
+any leftover processes and then deletes the user, their group, their home
+directory and their subuid and subgid ranges. Container images and volumes live
+in the home directory and are deleted too. Only users with a home directory
+under `/home/` can be deleted.
 
 === Configuring Podman Services using non Root Users
 
@@ -159,9 +179,8 @@ Run `systemctl list-timers apt-daily-upgrade.timer` to see the next run and
 `unattended-upgrade --dry-run -d` as root to see what would be upgraded.
 The logs are in `/var/log/unattended-upgrades/`.
 
-Containers are updated by `podman-auto-update.timer`, which `just useradd` and
-`just useradd_template` enable for each new user. It runs every Saturday at
-04:00, set by the drop-in
+Containers are updated by `podman-auto-update.timer`, which `just useradd`
+enables for each new user. It runs every Saturday at 04:00, set by the drop-in
 `/etc/systemd/user/podman-auto-update.timer.d/schedule.conf`. If the machine is
 off at that time, the update runs at the next boot. It only updates containers
 with `AutoUpdate=registry` in their quadlet, pulls their image again and

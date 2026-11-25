@@ -1,36 +1,15 @@
 # Freezes kernel module loading for the rest of the uptime.
 #
-# kernel.modules_disabled=1 is a one-way switch: once set, the kernel refuses
-# every further module load and unload until the next boot. Whatever is in
-# 'lsmod' when this runs is the final module set.
-#
-# NOT enabled by default. Enable it only after 'just module audit' reports a
-# clean run on a box where every container has been started at least once:
-#
-#     just module lock
-#
 # Recovery, if a needed module turns out to be missing: reboot. To also skip
 # the freeze on that boot, append to the kernel command line:
 #
 #     systemd.mask=lock-kernel-modules.service
-#
-# With GRUB, press 'e' at the boot menu. On a Raspberry Pi, add it to the
-# single line in /boot/firmware/cmdline.txt -- from another machine with the SD
-# card, if the Pi is unreachable.
-#
-# Then fix /etc/modules-load.d/podman-starter.conf and re-run the audit.
-
 [Unit]
 Description=Freeze kernel module loading
 Documentation=man:proc_sys_kernel(5)
-
-# Everything that autoloads modules must have had its chance first.
 After=systemd-modules-load.service
 After=nftables.service
 Requires=systemd-modules-load.service
-# udev loads hardware drivers in the background while boot continues. Without
-# waiting for it, a late driver (common on slow machines like a Raspberry Pi)
-# could be refused by the freeze. 'After=' alone does not start the unit.
 Wants=systemd-udev-settle.service
 After=systemd-udev-settle.service
 

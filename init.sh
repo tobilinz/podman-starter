@@ -45,6 +45,7 @@ apt-get install -y -qq \
   git \
   wget \
   python3 \
+  procps \
   nftables \
   unattended-upgrades \
   dbus \

@@ -16,39 +16,148 @@ default:
 switch $username:
     machinectl shell "$username"@
 
-# Add a new user to the system, set them up for use with podman and initialize git
+# Add a new user to the system and set them up for use with podman, either with the example containers or from a template git repository
+[arg("branch", long, help="The git branch, tag or commit of the template to check out")]
+[arg("template", long, help="URL to git clone the template from instead of using the example containers")]
+[arg("id", long, pattern="([1-9][0-9]*)?", help="User- and GroupID to use for the user")]
+[arg("subidrange", long, pattern="([1-9][0-9]*-[1-9][0-9]*)?", help="Subuid and subgid range FIRST-LAST to use for the user")]
 [script]
-useradd $username:
+useradd $username $template="" $branch="" $id="" $subidrange="": (check-id id) (check-subidrange subidrange)
     set -euo pipefail
 
-    useradd -m -s '/bin/bash' -k '/etc/skel.d/podman-starter/' -K HOME_MODE=0700 "$username"
+    if [[ -n "$branch" && -z "$template" ]]; then
+        echo "--branch requires --template." >&2
+        exit 1
+    fi
+
+    if [[ -z "$subidrange" ]]; then
+        subidrange="$({{ this }} next-subidrange)"
+    fi
+
+    opts=(-m -s '/bin/bash' -K HOME_MODE=0700 -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0)
+    if [[ -n "$template" ]]; then
+        opts+=(-k '/etc/skel')
+    else
+        opts+=(-k '/etc/skel.d/podman-starter/')
+    fi
+    if [[ -n "$id" ]]; then
+        groupadd -g "$id" "$username"
+        opts+=(-u "$id" -g "$id")
+    fi
+
+    if ! useradd "${opts[@]}" "$username"; then
+        [[ -z "$id" ]] || groupdel "$username"
+        exit 1
+    fi
+
+    usermod --add-subuids "$subidrange" --add-subgids "$subidrange" "$username"
+
+    # Clone before the user manager starts so that it picks up the quadlets
+    if [[ -n "$template" ]] && ! {{ this }} clone-template "$username" "$template" "$branch"; then
+        echo "Cloning the template failed, removing '$username' again." >&2
+        userdel -r "$username" 2>/dev/null || echo "Could not remove '$username'." >&2
+        exit 1
+    fi
+
     loginctl enable-linger "$username"
     {{ this }} enable-timer "$username"
 
-# Add a new user to the system and set the user up for use with podman and the specified template git repository
-[arg("templateurl", help="URL to git clone the template from")]
-[arg("branch", long, help="The git branch, tag or commit to check out")]
+# Remove an existing user from the system and delete all their files
+userdel $username: (check-user username) (stop-user username)
+    userdel -r "$username"
+
+[private]
 [script]
-useradd_template $username $templateurl $branch="":
+check-id $id:
     set -euo pipefail
 
-    useradd -m -s '/bin/bash' -K HOME_MODE=0700 "$username"
-    loginctl enable-linger "$username"
+    [[ -n "$id" ]] || exit 0
+    if getent passwd "$id" >/dev/null || getent group "$id" >/dev/null; then
+        echo "UID or GID '$id' is already in use." >&2
+        exit 1
+    fi
 
+[private]
+[script]
+check-subidrange $subidrange:
+    set -euo pipefail
+
+    [[ -n "$subidrange" ]] || exit 0
+    first="${subidrange%-*}"
+    last="${subidrange#*-}"
+    if (( first > last )); then
+        echo "Subid range '$subidrange' ends before it starts." >&2
+        exit 1
+    fi
+    for file in /etc/subuid /etc/subgid; do
+        [[ -f "$file" ]] || continue
+        overlap="$(awk -F: -v first="$first" -v last="$last" \
+            '$2 <= last && $2 + $3 - 1 >= first { print $1 ":" $2 ":" $3 }' "$file")"
+        if [[ -n "$overlap" ]]; then
+            echo "Subid range '$subidrange' overlaps with these entries in $file:" >&2
+            echo "$overlap" >&2
+            exit 1
+        fi
+    done
+
+# Print the lowest range of SUB_UID_COUNT IDs that is free in both /etc/subuid and /etc/subgid
+[private]
+[script]
+next-subidrange:
+    set -euo pipefail
+
+    read -r min max count < <(awk '
+        $1 == "SUB_UID_MIN" { min = $2 }
+        $1 == "SUB_UID_MAX" { max = $2 }
+        $1 == "SUB_UID_COUNT" { count = $2 }
+        END { print (min ? min : 100000), (max ? max : 600100000), (count ? count : 65536) }
+    ' /etc/login.defs)
+
+    { cat /etc/subuid /etc/subgid 2>/dev/null || true; } \
+        | awk -F: 'NF >= 3 { print $2, $2 + $3 - 1 }' \
+        | sort -n \
+        | awk -v first="$min" -v max="$max" -v count="$count" '
+            $2 < first { next }
+            $1 > first + count - 1 { exit }
+            { first = $2 + 1 }
+            END {
+                if (first + count - 1 > max) {
+                    print "No free range of " count " subordinate IDs below " max "." > "/dev/stderr"
+                    exit 1
+                }
+                print first "-" (first + count - 1)
+            }
+        '
+
+# Fail unless the user exists, is not root and has a home directory under /home/
+[private]
+[script]
+check-user $username:
+    set -euo pipefail
+
+    getent passwd "$username" >/dev/null || { echo "User '$username' does not exist." >&2; exit 1; }
     user_home="$(getent passwd "$username" | cut -d: -f6)"
     case "$user_home" in
         /home/?*) ;;
         *)
-            echo "Refusing to operate on home directory '$user_home'." >&2
+            echo "Refusing to operate on '$username' with home directory '$user_home'." >&2
             exit 1
             ;;
     esac
-    [[ -d "$user_home" ]] || { echo "Home '$user_home' does not exist." >&2; exit 1; }
+    if [[ "$(id -u "$username")" -eq 0 ]]; then
+        echo "Refusing to operate on '$username' with UID 0." >&2
+        exit 1
+    fi
+
+[private]
+[script]
+clone-template $username $url $ref: (check-user username)
+    set -euo pipefail
 
     runuser -u "$username" -- env \
-        HOME="$user_home" \
-        TEMPLATE_URL="$templateurl" \
-        TEMPLATE_REF="${branch:-HEAD}" \
+        HOME="$(getent passwd "$username" | cut -d: -f6)" \
+        TEMPLATE_URL="$url" \
+        TEMPLATE_REF="${ref:-HEAD}" \
         bash -euo pipefail -c '
             umask 077
             cd "$HOME"
@@ -57,7 +166,26 @@ useradd_template $username $templateurl $branch="":
             git fetch -q --depth 1 origin "$TEMPLATE_REF"
             git checkout -f -B main FETCH_HEAD
         '
-    {{ this }} enable-timer "$username"
+
+# Stop all services, containers, sessions and other processes of the user
+[private]
+[script]
+stop-user $username:
+    set -euo pipefail
+
+    uid="$(id -u "$username")"
+    loginctl disable-linger "$username"
+    systemctl stop "user@$uid.service"
+    loginctl terminate-user "$username" 2>/dev/null || true
+
+    for _ in $(seq 50); do
+        pgrep -u "$uid" >/dev/null || break
+        sleep 0.1
+    done
+    if pgrep -u "$uid" >/dev/null; then
+        pkill -KILL -u "$uid" || true
+        sleep 1
+    fi
 
 [private]
 [script]
