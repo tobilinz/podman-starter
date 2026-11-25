@@ -1,0 +1,27 @@
+# sshd configuration for the recovery user, run by ssh-recovery.service.
+#
+# This is a separate sshd with its own port, host key and configuration. It
+# reads neither /etc/ssh/sshd_config nor /etc/ssh/sshd_config.d/, so changes
+# there cannot lock the recovery user out. Keep its hardening in line with
+# /etc/ssh/sshd_config.d/ssh-hardening.conf.
+
+Port 2223
+HostKey /etc/ssh/recovery/ssh_host_ed25519_key
+PidFile /run/sshd-recovery.pid
+
+AllowUsers recovery
+PermitRootLogin no
+AuthorizedKeysFile .ssh/authorized_keys
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+MaxAuthTries 8
+
+# Without PAM, sshd refuses accounts with a locked password like this one
+UsePAM yes
+PrintMotd no
+
+X11Forwarding no
+AllowAgentForwarding no
+
+Subsystem sftp /usr/lib/openssh/sftp-server

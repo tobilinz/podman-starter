@@ -180,19 +180,43 @@ echo ""
 
 echo "Starting file writes..."
 
-# SSH configuration
-mkdir -p /etc/ssh/sshd_config.d
-cat >/etc/ssh/sshd_config.d/ssh-hardening.conf <<'EOF'
-PermitRootLogin prohibit-password
-PasswordAuthentication no
-Port 2222
-KbdInteractiveAuthentication no
-MaxAuthTries 4
-X11Forwarding no
-AllowAgentForwarding no
-AuthorizedKeysFile .ssh/authorized_keys
-EOF
+# SSH configuration, installed from src/etc/ssh/
 sshd -t
+
+# Recovery user
+#
+# Root via sudo, with a copy of root's authorized keys and its own sshd on port
+# 2223 (ssh-recovery.service), so a broken root login or SSH configuration does
+# not lock the admin out. The home is outside /home/ so 'just userdel' refuses
+# to delete it.
+if ! getent passwd recovery >/dev/null; then
+  useradd --system --user-group --create-home --home-dir /var/lib/recovery \
+    --shell /bin/bash --comment 'Recovery user' recovery
+fi
+
+# Copied only once, so a rerun never replaces them with broken root keys
+recovery_ssh="$(getent passwd recovery | cut -d: -f6)/.ssh"
+if [ ! -e "$recovery_ssh/authorized_keys" ]; then
+  if [ -s /root/.ssh/authorized_keys ]; then
+    install -d -m 0700 -o recovery -g recovery "$recovery_ssh"
+    install -m 0600 -o recovery -g recovery \
+      /root/.ssh/authorized_keys "$recovery_ssh/authorized_keys"
+  else
+    echo "Warning: /root/.ssh/authorized_keys is missing or empty," \
+      "so the recovery user cannot log in." >&2
+  fi
+fi
+
+echo 'recovery ALL=(ALL:ALL) NOPASSWD: ALL' >/etc/sudoers.d/recovery
+chmod 0440 /etc/sudoers.d/recovery
+visudo -c -q -f /etc/sudoers.d/recovery
+
+if [ ! -e /etc/ssh/recovery/ssh_host_ed25519_key ]; then
+  ssh-keygen -q -t ed25519 -N '' -C recovery \
+    -f /etc/ssh/recovery/ssh_host_ed25519_key
+fi
+sshd -t -f /etc/ssh/recovery/sshd_config
+systemctl enable ssh-recovery.service
 
 # nftables
 cat >/etc/nftables.conf <<'EOF'

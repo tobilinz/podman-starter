@@ -458,6 +458,12 @@ fi
 if touched '/etc/nftables*'; then
     echo "- Run 'systemctl restart nftables'."
 fi
+if touched '/etc/ssh/*'; then
+    echo "- Check the SSH configuration with 'sshd -t' and" \
+        "'sshd -t -f /etc/ssh/recovery/sshd_config', then run" \
+        "'systemctl restart ssh ssh-recovery'. Test a new login before" \
+        'closing this session.'
+fi
 if touched '/etc/apt/*'; then
     echo "- Check the unattended upgrades with" \
         "'unattended-upgrade --dry-run -d'."

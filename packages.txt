@@ -19,6 +19,7 @@ wget
 python3
 procps
 nftables
+sudo
 unattended-upgrades
 dbus
 dbus-user-session

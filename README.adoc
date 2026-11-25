@@ -72,6 +72,28 @@ the server, use `ssh username@remote_host -p 2222`.
 
 Don't forget to unblock port `2222/tcp` from your firewall.
 
+=== Recovery User
+
+If a change to the SSH configuration or to root's authorized keys locks you
+out, log in as the recovery user on port `2223` and fix it with `sudo`:
+
+[source,sh]
+----
+ssh recovery@remote_host -p 2223
+----
+
+`init.sh` creates the `recovery` user with its home in `/var/lib/recovery`,
+copies `/root/.ssh/authorized_keys` to it once and lets it run anything with
+`sudo` without a password (`/etc/sudoers.d/recovery`). Keys added to root later
+are not copied, add them to `/var/lib/recovery/.ssh/authorized_keys` as well.
+
+The recovery user has its own sshd, `ssh-recovery.service`, with its own
+configuration `/etc/ssh/recovery/sshd_config` and host key. It ignores
+`/etc/ssh/sshd_config` and `/etc/ssh/sshd_config.d/`, and only the recovery
+user can log in to it. Unblock port `2223/tcp` from your firewall too. The
+first login warns about an unknown host key, since it differs from the one on
+port `2222`.
+
 === Networking
 
 Services are reachable from outside over IPv6 and, if the server has an IPv4
@@ -145,7 +167,7 @@ system as it was.
 
 After the update, it shows how `init.sh` changed since the installed commit and
 a todo list, for example to reload systemd or restart nftables. Configuration
-that `init.sh` writes itself, like the SSH hardening, is not updated
+that `init.sh` writes itself, like `/etc/nftables.conf`, is not updated
 automatically.
 
 The installed commit is stored in `/var/lib/podman-starter/commit`. Without it,
