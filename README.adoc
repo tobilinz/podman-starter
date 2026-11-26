@@ -1,8 +1,6 @@
 = Podman Starter
 
-Rootless podman template with IPv6 and IPv4 support for amd64 and arm64
-(including ARM single-board computers).
-
+Rootless podman template with IPv6 and IPv4 support for amd64 and arm64.
 
 == Features
 
@@ -20,26 +18,12 @@ Rootless podman template with IPv6 and IPv4 support for amd64 and arm64
 
 == Installation
 
-This project only supports Debian Linux and its derivatives on amd64 and arm64.
-32-bit systems (armhf) are not supported because Bitwarden and Proton Pass ship
-no CLI builds for them.
-
 === Single-Board Computers
-
-Use a 64-bit OS image (Debian arm64 or the board vendor's arm64 image) on a
-board with a 64-bit CPU.
 
 Check that the memory cgroup controller is enabled with
 `cat /sys/fs/cgroup/cgroup.controllers`. If `memory` is missing, `MemoryMax=`
 in the quadlets is silently ignored. Fix it by adding `cgroup_enable=memory` to
-the kernel command line and rebooting. On a Raspberry Pi, that is the single
-line in `/boot/firmware/cmdline.txt`. `init.sh` warns about this.
-
-Container images must have an arm64 variant. The bundled `caddy` and
-`traefik/whoami` images do.
-
-The kernel module configuration needs adjusting on a single-board computer, see
-<<Kernel Modules>>.
+the kernel command line and rebooting
 
 === Command
 
@@ -55,15 +39,9 @@ Make sure ssh keys are pre-uploaded to the server as ssh hardening will make a
 password login impossible.
 
 The server will restart when the script finishes. To disable this, set
-REBOOT="false".
+REBOOT="false"
 
-The script clones this repository (`REPO_URL`, branch `BRANCH`), installs the
-apt packages listed in `packages.txt`, copies `src/` to `/` and records the
-installed commit in `/var/lib/podman-starter/commit`.
-
-Do `infocmp -x xterm-ghostty | ssh -p 2222 USER@YOUR_ACTUAL_IPV6 "tic -x -"`
-locally.
-
+Finally `infocmp -x xterm-ghostty | ssh -p 2222 USER@YOUR_ACTUAL_IPV6 "tic -x -"` on your local computer.
 
 == Usage
 
@@ -82,28 +60,17 @@ out, log in as the recovery user on port `2223` and fix it with `sudo`:
 ssh recovery@remote_host -p 2223
 ----
 
-`init.sh` creates the `recovery` user with its home in `/var/lib/recovery`,
-copies `/root/.ssh/authorized_keys` to it once and lets it run anything with
-`sudo` without a password (`/etc/sudoers.d/recovery`). Keys added to root later
-are not copied, add them to `/var/lib/recovery/.ssh/authorized_keys` as well.
+On on initialization the root ssh keys are copied to the recovery user.
 
 The recovery user has its own sshd, `ssh-recovery.service`, with its own
 configuration `/etc/ssh/recovery/sshd_config` and host key. It ignores
 `/etc/ssh/sshd_config` and `/etc/ssh/sshd_config.d/`, and only the recovery
-user can log in to it. Unblock port `2223/tcp` from your firewall too. The
-first login warns about an unknown host key, since it differs from the one on
-port `2222`.
+user can log in to it. Unblock port `2223/tcp` from your firewall too.
 
 === Networking
 
-Services are reachable from outside over IPv6 and, if the server has an IPv4
-address, over IPv4 as well. Pasta detects this on its own. Everything internal
-(container networks, DNS, `host.containers.internal`, published ports) only uses
+Everything internal (container networks, DNS, `host.containers.internal`, published ports) only uses
 IPv6 addresses from the ULA generated during installation.
-
-For IPv4 clients, add an `A` record next to the `AAAA` record of your domain and
-allow ports `80/tcp`, `443/tcp` and `443/udp` for IPv4 in your provider's
-firewall.
 
 The built-in nftables firewall denies all ingoing traffic in the port range
 [7000;9999] to prevent anyone form the outside from talking to the containers on
@@ -117,63 +84,23 @@ This will add a new user with some example containers (caddy and
 traefik/whoami).
 
 If you have a git repository of the stow directory, use it as a template
-instead with `just useradd <username> --template <git_url>`. `--branch <ref>`
-checks out a branch, tag or commit other than the repository's default branch.
-If cloning fails, the user is removed again.
+instead with `just useradd <username> --template <git_url>`.
 
 `--id <id>` sets the UID and the GID of the user's group, for example to keep
 file ownership the same across machines.
 
-Every user gets the same range of subordinate IDs in `/etc/subuid` and
-`/etc/subgid`, which rootless podman needs. By default it is the lowest free
-range of `SUB_UID_COUNT` IDs (65536) between `SUB_UID_MIN` and `SUB_UID_MAX` in
-`/etc/login.defs`. `--subidrange <first>-<last>` sets it explicitly instead, for
-example `--subidrange 200000-265535`. It must not overlap with any other user's
-range, and most images need at least 65536 IDs.
-
 === Deleting Users
 
-As the root user, run `just userdel <username>`. It does not ask for
-confirmation.
-
-This stops the user's containers and services, ends their login sessions, kills
-any leftover processes and then deletes the user, their group, their home
-directory and their subuid and subgid ranges. Container images and volumes live
-in the home directory and are deleted too. Only users with a home directory
-under `/home/` can be deleted.
+As the root user, run `just userdel <username>`.
 
 === Updating
 
 As the root user, run `just update` to update to the latest version of this
-project. `--repo <url>` and `--branch <branch>` select another source, the same
-way `REPO_URL` and `BRANCH` do for `init.sh`.
+project.
 
-It clones the repository and compares it with the system:
-
-- files under `src/` that are new or differ from the local copy in content or
-  mode
-- files removed from the repository since the installed commit that still
-  exist locally
-- packages in `packages.txt` that are not installed
-- packages dropped from `packages.txt` since the installed commit that are
-  still installed
-
-It first asks about the packages, then walks through the changed files from `/`
-down. Each directory question lists what it includes and can be answered with
-`yes` or `no` for everything in it, or `partially` to ask about each entry on
-its own. A question about a single file can also be answered with `diff` to see
-its changes before deciding. Nothing changes until you confirm the summary at
-the end, so stopping halfway (or Ctrl+C) leaves the system as it was.
-
-After the update, it shows how `init.sh` changed since the installed commit and
-a todo list, for example to reload systemd or restart nftables. Configuration
-that `init.sh` writes itself, like `/etc/nftables.conf`, is not updated
-automatically.
 
 The installed commit is stored in `/var/lib/podman-starter/commit`. Without it,
-removed files and dropped packages are not detected and the whole `init.sh` is
-shown instead of its changes. Skipped removed files and dropped packages are
-not offered again by later updates.
+removed files and dropped packages are not detected.
 
 Not covered:
 
@@ -199,10 +126,10 @@ that are used to run Podman containers:
 ----
 $HOME/
 ├── .config/
-│   └── containers/
-│       ├── env
-│       ├── secrets
-│       └── systemd/
+│   └── containers/
+│       ├── env
+│       ├── secrets
+│       └── systemd/
 ├── justfile
 └── .local/
     └── share/
@@ -221,6 +148,10 @@ in here too.
 | `KEY=VALUE` file containing environment variables used for containers. Use in
 systemd files like this: `EnvironmentFile=%h/.config/containers/env`
 
+| `secrets`
+| `KEY=COMMAND` file containing instructions on how to set up secrets. Use in
+systemd files like this: `Secret=KEY_NAME,type=env,target=NEEDED_CONTAINER_ENV_VAR_NAME`. You can specify any command. Special instructions are: `manual`, which will ask the user to paste a secret when setting up secrets and `random <character_count>` to generate a random base64 secret.
+
 | `systemd/`
 | Contains all systemd services (services, containers, networks, volumes, ...)
 
@@ -236,40 +167,9 @@ See `src/etc/skel.d/podman-starter/` as an example.
 
 === Automatic Updates
 
-`unattended-upgrades` installs updates from the Debian and Debian-Security
-archives, and on Raspberry Pi OS also from archive.raspberrypi.com. It is
-configured in `/etc/apt/apt.conf.d/50unattended-upgrades`, and
-`/etc/apt/apt.conf.d/20auto-upgrades` enables it.
+Updates are scheduled every Saturday from 4:00 to 5:00. They may cause an automatic reboot.
 
-The package lists are refreshed daily by `apt-daily.timer`. Updates are
-installed every Saturday at 04:00 by `apt-daily-upgrade.timer`, set by the
-drop-in `/etc/systemd/system/apt-daily-upgrade.timer.d/schedule.conf`. The
-drop-in `/etc/systemd/system/apt-daily-upgrade.service.d/refresh-lists.conf`
-refreshes the package lists right before. If the machine is off at that time,
-the upgrade runs at the next boot. Unused dependencies and old kernels are
-removed afterwards.
-
-If an update needs a reboot, the machine reboots at 05:00 (`Automatic-Reboot`,
-even with users logged in). The hour in between lets the container updates
-below finish first. An upgrade that runs past 05:00 pushes the reboot to 05:00
-the next day.
-
-Both times are in the server's local time zone, see `timedatectl`.
-
-Run `systemctl list-timers apt-daily-upgrade.timer` to see the next run and
-`unattended-upgrade --dry-run -d` as root to see what would be upgraded.
-The logs are in `/var/log/unattended-upgrades/`.
-
-Containers are updated by `podman-auto-update.timer`, which `just useradd`
-enables for each new user. It runs every Saturday at 04:00, set by the drop-in
-`/etc/systemd/user/podman-auto-update.timer.d/schedule.conf`. If the machine is
-off at that time, the update runs at the next boot. It only updates containers
-with `AutoUpdate=registry` in their quadlet, pulls their image again and
-restarts them if the image changed.
-
-Run `systemctl --user list-timers` to see the next run, `podman auto-update
---dry-run` to see what would be updated and `just quadlet update` to update
-right away.
+The auto updaters cover containers and debian security updates
 
 === Kernel Modules
 
@@ -283,98 +183,49 @@ outright.
 | File | Purpose
 
 | `/etc/modules-load.d/podman-starter.conf`
-| Modules this project needs, loaded eagerly at boot. The stack autoloads most
-of these lazily, which stops working once loading is frozen -- so they are
-loaded up front instead.
+| Modules this project needs, loaded eagerly at boot.
 
 | `/etc/modprobe.d/podman-starter-blacklist.conf`
 | Modules to deny. Each entry gets both a `blacklist` and an
-`install ... /bin/false` line, because `blacklist` alone still allows an
-explicit `modprobe`. Split into a common part that is active, and optional,
+`install ... /bin/false` line.
 VM, QEMU/KVM and Raspberry Pi parts that are commented out.
 
 | `/etc/systemd/system/lock-kernel-modules.service`
 | Sets `kernel.modules_disabled=1`, after which the kernel refuses every further
-module load until the next boot. Installed but *not* enabled.
+module load until the next boot. Installed but not enabled.
 |===
 
 Run `just module` as root for the available commands.
 
-==== Choosing the Machine Type
-
-Only the parts that are safe on every machine are active by default. Uncomment
-the one that matches yours:
-
-[cols="1,1"]
-|===
-| Machine | What to uncomment
-
-| VM or cloud server
-| The *Virtual machines* part of the blacklist: removable and legacy hardware,
-radios, sound and video.
-
-| QEMU/KVM guest (most VPS; `systemd-detect-virt` prints `kvm` or `qemu`)
-| The VM part above, plus the blocks of the *QEMU/KVM guests* part whose
-conditions hold. The IDE block makes a VM whose disk is emulated IDE
-unbootable, so check `lsblk -d` first.
-
-| Raspberry Pi
-| The blocks of the *Raspberry Pi* part of the blacklist that apply (Wi-Fi only
-on Ethernet, display only if you never attach a monitor), and the *Raspberry Pi*
-part of the allowlist.
-
-| Any
-| The *Optional* part of the blacklist, if the feature is unused: `binfmt_misc`
-runs images built for another CPU architecture. In the allowlist, the *Boot
-partition* block if `/boot/efi` or `/boot/firmware` is an automount.
-|===
-
-WARNING: Do not uncomment the VM part on a machine that boots from a USB drive
-or uses Wi-Fi. It denies `usb-storage`, `uas` and `cfg80211`.
-
 ==== Finding What Is Unnecessary
 
+Note: Only blacklist additional modules if you are sure they won't prevent your server from booting.
+
 The blacklist covers modules no container host needs. Everything beyond that is
-machine-specific -- your disk controller, NIC and filesystem differ from the
-next box -- so it is found by measurement rather than guessing:
+machine-specific.
 
 . Boot the machine and start every container: `just quadlet start <service>`.
 . Run `just module audit`.
 
-The audit reports two lists. *Loaded but not on the allowlist* is your answer:
-those modules are present, and the ones that are not hardware or boot essentials
-are candidates for the blacklist. *Allowlisted but not loaded and not builtin*
-catches typos in the allowlist. Modules listed in any other
-`/etc/modules-load.d/*.conf` file (say, `wireguard.conf`) count as allowlisted
-too, since they are also loaded before the freeze, and so do the dependencies of
-everything allowlisted.
+The audit reports two lists. `Loaded but not on the allowlist` contains modules are present, and the ones that are not hardware or boot essentials
+are candidates for the blacklist. `Allowlisted but not loaded and not builtin`
+catches typos in the allowlist.
 
 `just module unused` narrows it further by showing modules with a reference
-count of zero. Treat that as a hint, not proof -- `virtio_net` sits at zero on a
-machine that would not boot without it. One pattern there is reliable, though:
-a module at zero whose only user would be a module you already deny. Denying a
-module does not stop modprobe from loading its dependencies first, so those
-need their own entry -- `modprobe -n -v <module>` shows what a load pulls in.
+count of zero. Note that a reference count of zero does not necessarily guarantee that the module is not needed.
 
 ==== Freezing
 
-Once the audit is clean and every container has come up at least once:
+Once the audit is clean and every container has come up at least once, run:
 
 [source,sh]
 ----
 just module lock
 ----
 
-WARNING: `kernel.modules_disabled` is a one-way switch. After it is set, a
-module that is missing from the allowlist cannot be loaded for the rest of the
-uptime, and the service re-applies it on every boot. If something breaks, reboot
-with `systemd.mask=lock-kernel-modules.service` appended to the kernel command
-line, fix the allowlist, and re-run the audit. With GRUB, press `e` at the boot
-menu. On a Raspberry Pi, add it to the single line in
-`/boot/firmware/cmdline.txt`, from another machine with the SD card if the
-board is unreachable.
+This command prevents any additional modules from loading while the container is running.
 
-==== Bitwarden Secrets Manager (BWS)
+=== Bitwarden Secrets Manager (BWS)
 
 BWS is the default for managing podman secrets with just.
 
@@ -395,7 +246,7 @@ Place that file at one of the following locations (sorted by priority):
 Note: On machines with many users, it is recommended to use many different
 user-specific bws-vars files instead of one global one.
 
-==== Proton Pass CLI
+=== Proton Pass CLI
 
 To make use of the Proton Pass CLI driver, you have to put login information to
 access Proton Pass CLI in a KEY=VALUE file.
@@ -414,7 +265,7 @@ Place that file at one of the following locations (sorted by priority):
 Note: On machines with many users, it is recommended to use many different
 user-specific protonpass-vars files instead of one global one.
 
-===== Getting a Token
+==== Getting a Token
 
 Use proton pass on a different machine (not the server). First, log in through
 the browser using `pass-cli login`.
@@ -431,7 +282,7 @@ pass-cli pat access grant --pat-name "<server name>" --vault-name "<vault>" \
 Note: Creating a token through the web interface won't work because the web
 interface can only issue read-only tokens.
 
-===== Setting Proton Pass CLI as the Podman Secrets Driver
+==== Setting Proton Pass CLI as the Podman Secrets Driver
 
 BWS is the default podman secrets driver, so you have to change this line to
 make proton pass cli the new default:
@@ -448,3 +299,4 @@ export DRIVER_FILE := require('protonpass-driver')
 ----
 
 in `/usr/local/share/just/secret.just`.
+
