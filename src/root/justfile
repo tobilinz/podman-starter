@@ -35,3 +35,9 @@ userdel $username:
 [arg("branch", long, help="Branch to update to, like BRANCH in init.sh")]
 update $repo=env('REPO_URL', 'https://codeberg.org/tobilinz/podman-starter') $branch=env('BRANCH', 'main'):
     {{ quote(scripts / 'update.sh') }} "$repo" "$branch"
+
+# Print a read-only Markdown snapshot of versions, containers, pending updates and security settings for a security review
+[arg("output", long, help="Write the snapshot to this file (mode 0600) instead of printing it")]
+[no-cd]
+snapshot $output="":
+    {{ quote(scripts / 'snapshot.sh') }} "$output"

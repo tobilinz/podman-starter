@@ -14,6 +14,7 @@ Rootless podman template with IPv6 and IPv4 support for amd64 and arm64.
 - secrets generator
 - kernel module minimization with an audit command and an optional hard freeze
 - automatic Debian and security updates with unattended-upgrades
+- read-only server snapshot (`just snapshot`) for security reviews
 
 
 == Installation
@@ -107,6 +108,11 @@ Not covered:
 - `just`, `bws` and `pass-cli`, which `init.sh` downloads. Compare their
   versions with the ones in `init.sh`.
 - the homes of existing users, which were created from `/etc/skel.d/`.
+
+=== Snapshots for Security Reviews
+
+As the root user, run `just snapshot` to print a read-only Markdown report of
+the server.
 
 === Configuring Podman Services using non Root Users
 
