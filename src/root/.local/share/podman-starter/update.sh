@@ -16,6 +16,8 @@ DIM='\033[2m'
 NORMAL='\033[0m'
 
 commit_file='/var/lib/podman-starter/commit'
+# Skipped files as "<mode> <blob> <path>": the repo version that was skipped
+skip_file='/var/lib/podman-starter/skipped'
 
 # ------------------------------------------------------------------------------
 # Fetch and compare
@@ -45,17 +47,48 @@ else
 fi
 echo ''
 
+# The repo version of each file as "<mode> <blob>"
+declare -A version=()
+while IFS= read -r -d '' entry; do
+    meta="${entry%%$'\t'*}"
+    rel="${entry#*$'\t'}"
+    version["/${rel#src/}"]="${meta%% *} ${meta##* }"
+done < <(git -C "$clone" ls-tree -r -z HEAD -- src/)
+
+declare -A skipped=()
+if [[ -r "$skip_file" ]]; then
+    while read -r mode blob path; do
+        if [[ -n "$path" ]]; then
+            skipped["$path"]="$mode $blob"
+        fi
+    done <"$skip_file"
+fi
+
+# Files skipped before whose repo version has not changed since are not
+# asked about again
 declare -A status=()
+still_skipped=()
 while IFS= read -r -d '' rel; do
     rel="${rel#./}"
     src="$clone/src/$rel"
     if [[ ! -e "/$rel" && ! -L "/$rel" ]]; then
-        status["/$rel"]=new
+        state=new
     elif ! cmp -s "$src" "/$rel" ||
         [[ "$(stat -c %a "$src")" != "$(stat -c %a "/$rel")" ]]; then
-        status["/$rel"]=changed
+        state=changed
+    else
+        continue
+    fi
+    if [[ "${skipped["/$rel"]-}" == "${version["/$rel"]-}" ]]; then
+        still_skipped+=("/$rel")
+    else
+        status["/$rel"]="$state"
     fi
 done < <(cd "$clone/src" && find . -type f -print0)
+if (( ${#still_skipped[@]} )); then
+    mapfile -t still_skipped < <(printf '%s\n' "${still_skipped[@]}" |
+        LC_ALL=C sort)
+fi
 
 if [[ -n "$old" ]]; then
     while IFS= read -r -d '' rel; do
@@ -103,6 +136,10 @@ if (( ${#paths[@]} + ${#new_packages[@]} \
     { [[ -z "$old" ]] ||
         git -C "$clone" diff --quiet "$old" HEAD -- init.sh; }; then
     echo 'Already up to date.'
+    if (( ${#still_skipped[@]} )); then
+        echo "Skipped files unchanged in the repo since you skipped them:" \
+            "${#still_skipped[@]} (see $skip_file)."
+    fi
     exit 0
 fi
 
@@ -336,6 +373,11 @@ walk() {
 
 echo -e "${DIM}Answer y(es), n(o), p(artially) or d(iff). Nothing changes" \
     "until you confirm at the end.${NORMAL}"
+if (( ${#still_skipped[@]} )); then
+    echo -e "${DIM}Not asking again about files you skipped before that" \
+        "are unchanged in the repo since (${#still_skipped[@]}). Remove their" \
+        "lines from $skip_file to be asked again.${NORMAL}"
+fi
 echo ''
 
 install_packages=()
@@ -385,7 +427,12 @@ summary "$RED" 'Delete files:' "${delete_files[@]}"
 summary "$YELLOW" 'Do not install:' "${declined_install[@]}"
 summary "$YELLOW" 'Do not remove:' "${declined_remove[@]}"
 summary "$YELLOW" 'Skip files:' "${skipped_files[@]}"
+summary "$YELLOW" 'Keep skipping files (unchanged in the repo):' \
+    "${still_skipped[@]}"
 echo "Record ${new:0:7} as the installed version in $commit_file"
+if (( ${#skipped_files[@]} + ${#still_skipped[@]} )); then
+    echo "Record the skipped files in $skip_file"
+fi
 echo ''
 
 ask yes,no 'Would you like to perform the update?'
@@ -415,6 +462,12 @@ if (( ${#delete_files[@]} )); then
 fi
 mkdir -p "${commit_file%/*}"
 echo "$new" >"$commit_file"
+# Removed files are not offered again anyway, so only the others are kept
+for path in "${still_skipped[@]}" "${skipped_files[@]}"; do
+    if [[ -v "version[$path]" ]]; then
+        echo "${version[$path]} $path"
+    fi
+done | LC_ALL=C sort -k3 >"$skip_file"
 
 echo ''
 echo -e "${GREEN}Updated to ${new:0:7}.${NORMAL}"
@@ -488,11 +541,13 @@ if touched '/etc/skel.d/*'; then
     echo '- The homes of existing users were not updated.' \
         'Copy the changes from /etc/skel.d/ over by hand.'
 fi
-if (( ${#skipped_files[@]} + ${#declined_install[@]} \
-    + ${#declined_remove[@]} )); then
-    echo '- Left out below. Removed files and dropped packages are not' \
+if (( ${#skipped_files[@]} + ${#still_skipped[@]} \
+    + ${#declined_install[@]} + ${#declined_remove[@]} )); then
+    echo '- Left out below. Skipped files are offered again once they' \
+        'change in the repo. Removed files and dropped packages are not' \
         'offered again.'
     summary "$YELLOW" '  Packages not installed:' "${declined_install[@]}"
     summary "$YELLOW" '  Packages not removed:' "${declined_remove[@]}"
-    summary "$YELLOW" '  Files skipped:' "${skipped_files[@]}"
+    summary "$YELLOW" '  Files skipped:' "${skipped_files[@]}" \
+        "${still_skipped[@]}"
 fi

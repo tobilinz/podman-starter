@@ -103,6 +103,10 @@ project.
 The installed commit is stored in `/var/lib/podman-starter/commit`. Without it,
 removed files and dropped packages are not detected.
 
+Skipped files are stored in `/var/lib/podman-starter/skipped` together with
+the version from the repo you skipped. `just update` only asks about them again
+once that version changes. Remove a line to be asked again right away.
+
 Not covered:
 
 - `just`, `bws` and `pass-cli`, which `init.sh` downloads. Compare their
