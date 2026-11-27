@@ -3,7 +3,7 @@
 # This is a separate sshd with its own port, host key and configuration. It
 # reads neither /etc/ssh/sshd_config nor /etc/ssh/sshd_config.d/, so changes
 # there cannot lock the recovery user out. Keep its hardening in line with
-# /etc/ssh/sshd_config.d/ssh-hardening.conf.
+# /etc/ssh/sshd_config.d/00-podman-starter-hardening.conf.
 
 Port 2223
 HostKey /etc/ssh/recovery/ssh_host_ed25519_key
