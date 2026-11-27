@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly rebuild of local podman images
+
+[Timer]
+OnCalendar=Sat *-*-* 03:00:00
+RandomizedDelaySec=0
+Persistent=true
+
+[Install]
+WantedBy=timers.target

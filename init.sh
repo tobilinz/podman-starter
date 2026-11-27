@@ -240,6 +240,9 @@ if [ "${PERIODIC_ENABLE:-1}" = "0" ]; then
     "'grep -r Periodic::Enable /etc/apt/apt.conf.d/'." >&2
 fi
 
+# Weekly rebuild of locally built images ('.build' quadlets), for every user
+systemctl --global enable podman-rebuild.timer
+
 # ULA generation
 mkdir -p /etc/environment.d
 basenc -w 0 --base16 </dev/urandom |

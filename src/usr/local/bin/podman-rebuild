@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+#
+# podman-rebuild: rebuild the current user's locally built images and restart
+# the running containers that use them. Run weekly by podman-rebuild.timer, or
+# by hand with 'just quadlet rebuild'.
+
+set -uo pipefail
+
+quadlets="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
+
+# key <file> <key>: print the last value of a quadlet key
+key() {
+    sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1" | tail -n 1
+}
+
+image_id() {
+    podman image inspect --format '{{.Id}}' "$1" 2>/dev/null
+}
+
+shopt -s nullglob
+builds=("$quadlets"/*.build)
+if (( ${#builds[@]} == 0 )); then
+    echo "No .build quadlets in $quadlets."
+    exit 0
+fi
+
+systemctl --user daemon-reload
+
+failed=0
+for build in "${builds[@]}"; do
+    name="$(basename "$build" .build)"
+    tag="$(key "$build" ImageTag)"
+    if [[ -z "$tag" ]]; then
+        echo "$name: skipped, no ImageTag= in $build." >&2
+        failed=1
+        continue
+    fi
+
+    case "$(key "$build" Pull)" in
+        always | newer) ;;
+        *) echo "$name: warning: no 'Pull=always' or 'Pull=newer'," \
+            "the base image is not refreshed." >&2 ;;
+    esac
+    if ! grep -qE '^[[:space:]]*PodmanArgs[[:space:]]*=.*--no-cache' "$build"; then
+        echo "$name: warning: no 'PodmanArgs=--no-cache'," \
+            "cached layers keep their old packages." >&2
+    fi
+
+    old="$(image_id "$tag")"
+    echo "$name: rebuilding $tag"
+    if ! systemctl --user restart --job-mode=ignore-dependencies \
+        "$name-build.service"; then
+        echo "$name: build failed, see" \
+            "'journalctl --user -u $name-build.service'." >&2
+        failed=1
+        continue
+    fi
+    new="$(image_id "$tag")"
+
+    if [[ "$old" == "$new" ]]; then
+        echo "$name: image unchanged."
+        continue
+    fi
+    echo "$name: new image ${new:0:12} (was ${old:0:12})."
+
+    for container in "$quadlets"/*.container; do
+        [[ "$(key "$container" Image)" == "$name.build" ]] || continue
+        unit="$(basename "$container" .container).service"
+        if systemctl --user is-active -q "$unit"; then
+            echo "$name: restarting $unit"
+            systemctl --user restart "$unit" || failed=1
+        fi
+    done
+done
+
+podman image prune -f >/dev/null || true
+
+exit "$failed"

@@ -187,3 +187,7 @@ restart $service="": reload
 [script]
 update: reload
     podman auto-update
+
+# Rebuild locally built images ('.build' quadlets) and restart the running containers that use them
+rebuild:
+    podman-rebuild

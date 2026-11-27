@@ -1,0 +1,11 @@
+[Unit]
+Description=Rebuild local podman images
+# User managers cannot see the system's network-online.target, this waits
+# for it instead (see /etc/systemd/system/multi-user.target.d/network-online.conf)
+Wants=podman-user-wait-network-online.service
+After=podman-user-wait-network-online.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/podman-rebuild
+TimeoutStartSec=1h

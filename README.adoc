@@ -15,6 +15,7 @@ Rootless podman template with IPv6 and IPv4 support for amd64 and arm64.
 - kernel module minimization with an audit command and an optional hard freeze
 - automatic Debian and security updates with unattended-upgrades
 - read-only server snapshot (`just snapshot`) for security reviews
+- weekly rebuild of locally built images
 
 
 == Installation
@@ -180,6 +181,34 @@ See `src/etc/skel.d/podman-starter/` as an example.
 Updates are scheduled every Saturday from 4:00 to 5:00. They may cause an automatic reboot.
 
 The auto updaters cover containers and debian security updates
+
+=== Rebuilding Local Images
+
+`podman auto-update` only updates images from a registry. Images built from a
+quadlet `.build` file keep their base image and the packages installed in them
+until they are rebuilt. `podman-rebuild.timer` rebuilds them for every user on
+Saturdays at 3:00, before the other updates, and restarts the running
+containers whose image changed. `just quadlet rebuild` does the same right
+away.
+
+For a rebuild to pick up a new base image and new packages, set these in the
+`.build` file:
+
+[source,ini]
+----
+[Build]
+Pull=always
+PodmanArgs=--no-cache
+----
+
+=== Network Online at Boot
+
+Rootless quadlets wait for the system's `network-online.target` through
+`podman-user-wait-network-online.service`. Nothing activates that target unless
+a system unit wants it, so
+`/etc/systemd/system/multi-user.target.d/network-online.conf` pulls it into
+every boot. Without it, the wait service fails after 90 seconds and the
+containers start late.
 
 === Kernel Modules
 
