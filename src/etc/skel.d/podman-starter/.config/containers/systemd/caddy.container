@@ -35,7 +35,7 @@ Network=pasta:-t,7000,-t,7001,-u,7001,--map-guest-addr,none,--dns-forward,${ULA}
 AddHost=host.containers.internal:${ULA}::1
 
 # Volumes can be defined as links to user files
-Volume=%h/.config/containers/config:/etc/caddy:ro,Z
+Volume=%h/.config/containers/caddy:/etc/caddy:ro,Z
 Volume=%h/.config/containers/srv:/srv:ro,Z
 
 # Volumes can also be defined in this "isolated" way (They are stored in a
@@ -48,7 +48,6 @@ EnvironmentFile=%h/.config/containers/env
 
 # Both are unused. They just serve as examples.
 # Secret=database-key,type=env,target=DATABASE_KEY
-# Secret=api-token,type=env,target=API_TOKEN
 
 [Service]
 # Restart policy

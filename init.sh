@@ -219,9 +219,6 @@ sshd -t -f /etc/ssh/recovery/sshd_config
 systemctl enable ssh-recovery.service
 
 # nftables
-cat >/etc/nftables.conf <<'EOF'
-include "/etc/nftables/podman.nft"
-EOF
 systemctl enable nftables.service
 
 # Unattended upgrades

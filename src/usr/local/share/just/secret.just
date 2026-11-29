@@ -177,18 +177,14 @@ set_direct $name $local="false" $pull="false":
     set -euo pipefail
 
     if [[ "$local" == 'true' ]]; then
-        driver='file'
-        driver_opts=''
+        driver_args=(--driver=file)
     else
-        driver='shell'
-        driver_opts="list=$DRIVER_FILE list,lookup=$DRIVER_FILE lookup"
-        driver_opts+=",store=$DRIVER_FILE store,delete=$DRIVER_FILE delete"
+        opts="list=$DRIVER_FILE list,lookup=$DRIVER_FILE lookup"
+        opts+=",store=$DRIVER_FILE store,delete=$DRIVER_FILE delete"
+        driver_args=(--driver=shell --driver-opts="$opts")
     fi
 
     export PULL_EXISTING="$pull"
     export SECRET_NAME="$name"
 
-    podman secret create \
-        --driver="$driver" \
-        --driver-opts="$driver_opts" \
-        "$name" -
+    podman secret create "${driver_args[@]}" "$name" -

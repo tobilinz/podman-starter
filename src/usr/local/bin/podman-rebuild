@@ -36,6 +36,14 @@ for build in "${builds[@]}"; do
         continue
     fi
 
+    # Never built means unused or disabled (e.g. 'AssertPathExists='), so
+    # there is nothing to refresh
+    old="$(image_id "$tag")"
+    if [[ -z "$old" ]]; then
+        echo "$name: skipped, $tag was never built."
+        continue
+    fi
+
     case "$(key "$build" Pull)" in
         always | newer) ;;
         *) echo "$name: warning: no 'Pull=always' or 'Pull=newer'," \
@@ -46,7 +54,6 @@ for build in "${builds[@]}"; do
             "cached layers keep their old packages." >&2
     fi
 
-    old="$(image_id "$tag")"
     echo "$name: rebuilding $tag"
     if ! systemctl --user restart --job-mode=ignore-dependencies \
         "$name-build.service"; then

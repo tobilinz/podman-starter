@@ -14,7 +14,7 @@ Rootless podman template with IPv6 and IPv4 support for amd64 and arm64.
 - secrets generator
 - kernel module minimization with an audit command and an optional hard freeze
 - automatic Debian and security updates with unattended-upgrades
-- read-only server snapshot (`just snapshot`) for security reviews
+- text-based read-only server snapshot for security reviews
 - weekly rebuild of locally built images
 
 
@@ -122,7 +122,12 @@ Not covered:
 === Snapshots for Security Reviews
 
 As the root user, run `just snapshot` to print a read-only Markdown report of
-the server.
+the server. For each user whose home is a git repository it includes
+`git status` and the files of the last commit. Leave them out with
+`--files no`.
+
+Files that look like secrets are left out, but that is only a guess. Read the
+report before you share it.
 
 === Configuring Podman Services using non Root Users
 
@@ -348,28 +353,88 @@ in `/usr/local/share/just/secret.just`.
 
 === Wireguard Tunnels
 
-One might want to connect multiple servers with each other via a VPN. An
-example use case would be one main Server with a reverse proxy and multiple
-different servers that can be reached through the main server and exposed to the
-internet via a VPN through the main server. The advantage of this approach is 
-that it does not require exposing more than one server to the internet and that
-the VPN handles potential public ip changes.
+A main server with a reverse proxy can expose services of child servers through
+a WireGuard tunnel. Only the main server has to be reachable from the internet,
+and children may change their public IP address. The main server needs a fixed
+IP address or a DNS name.
 
-TODO: Fill out
+==== Preparation
 
-cat /etc/nftables/wireguard.nft
-table inet filter {
-  chain input {
-    type filter hook input priority 0; policy accept;
-    iifname "wg0" ct state established,related accept
-    iifname "wg0" ip6 saddr fd0b:f0ec:20f6::1 tcp dport { 18900 } accept
-    iifname "wg0" drop
-  }
-}
+Generate a ULA for the tunnel:
 
-cat /etc/nftables.conf
-include "/etc/nftables/podman.nft"
-include "/etc/nftables/wireguard.nft"
+[source,sh]
+----
+od -An -N5 -tx1 /dev/urandom | awk '{printf "fd%s:%s%s:%s%s\n",$1,$2,$3,$4,$5}'
+----
 
-cat /etc/sysctl.d/60-nonlocal-bind.conf
-net.ipv6.ip_nonlocal_bind = 1
+The files use `fdAB:CDEF:0123` as a placeholder for it, `::X` for the main
+server and `::Y` for the child. Replace them, with `X` and `Y` as hex digits.
+
+Generate a key pair for each server (execute on your local machine):
+
+[source,sh]
+----
+sh -c 'k=$(wg genkey); echo "private: $k"; echo "public:  $(echo "$k" | wg pubkey)"'
+----
+
+On both servers, uncomment `wireguard` in
+`/etc/modules-load.d/podman-starter.conf` and reboot. Module loading may be
+frozen until then.
+
+==== Main Server
+
+As a user created from the default skeleton:
+
+. Remove the `AssertPathExists=` lines from `wireguard.build` and
+  `wireguard.container`. Uncomment `WantedBy=` to start it on boot.
+. Replace the placeholders in `.config/containers/wg/wg0.conf` and in
+  `FORWARDS` of `wireguard.container`. The example forwards port `18900`.
+. Run `just secret init wg0_key` with the main server's private key and
+  `just secret init wg0_peer.pub` with the child's public key.
+. Run `just quadlet start wireguard`.
+
+Unblock port `51821/udp` in your firewall. It is not `51820` (that one stays
+free for other uses). The reverse proxy reaches the child service at
+`host.containers.internal:18900`.
+
+For more children, add a `PostUp` peer line, a secret and a `FORWARDS` entry
+per child.
+
+Alternatively, run one WireGuard container per child. In a single container,
+every child can reach the other children's services through the forwards.
+Each container needs its own `wg0.conf`, secrets, UDP port and forward ports.
+
+==== Child Servers
+
+. Run `apt install --no-install-recommends wireguard-tools`.
+. Uncomment the WireGuard lines in `/etc/nftables.conf`,
+  `/etc/nftables/podman.nft` and `/etc/sysctl.d/60-nonlocal-bind.conf`. Ports
+  `17000-19999` are then only reachable through the tunnel, and
+  `/etc/nftables/wireguard.nft` only lets the main server reach port `18900`.
+  It also drops pings through the tunnel.
+. Replace `fdAB:CDEF:0123::X` in `/etc/nftables/wireguard.nft` with the main
+  server's tunnel address.
+. Create the config with
+  `install -d -m 700 /etc/wireguard && install -m 600 /dev/null /etc/wireguard/wg0.conf`
+  and fill it in:
++
+[source,ini]
+----
+[Interface]
+PrivateKey = <child private key>
+Address = fdAB:CDEF:0123::Y/64
+
+[Peer]
+PublicKey = <main server public key>
+# Brackets only for IPv6 addresses
+Endpoint = [<main server public IP or DNS name>]:51821
+AllowedIPs = fdAB:CDEF:0123::X/128
+PersistentKeepalive = 25
+----
+
+Check the firewall config with `nft -c -f /etc/nftables.conf`. Do not continue
+until it reports no errors: `systemctl restart nftables` first removes all
+rules, so a config that fails to load leaves the server without a firewall.
+
+Finally, run `sysctl --system`, `systemctl restart nftables` and
+`systemctl enable --now wg-quick@wg0`. Check the tunnel with `wg show`.

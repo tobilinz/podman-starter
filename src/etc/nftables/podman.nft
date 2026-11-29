@@ -17,7 +17,11 @@ table inet podman {
     set blocked_ports {
         type inet_service
         flags interval
-        elements = { 7000-9999 }
+        elements = { 
+            7000-9999,
+            # Uncomment, if you use this server as a wireguard child
+            # 17000-19999
+        }
     }
 
     chain prerouting {
@@ -42,6 +46,10 @@ table inet podman {
 
         # Local traffic (host, pasta, containers talking to the host)
         iifname "lo" accept
+
+        # Tunnel traffic is filtered in wireguard.nft
+        # Uncomment, if you use this server as a wireguard child
+        # iifname "wg0" accept
 
         # Connections that arrived through a redirect
         ct status dnat accept
