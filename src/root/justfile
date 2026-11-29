@@ -15,7 +15,24 @@ default:
 
 # Switch to a different user
 switch $username:
+    getent passwd "$username" >/dev/null || \
+        { echo "User '$username' does not exist." >&2; exit 1; }
     machinectl shell "$username"@
+
+# List the users set up by 'just useradd', which 'just switch' can switch to
+[script]
+userls:
+    set -euo pipefail
+
+    # 'just useradd' enables lingering and 'just userdel' disables it again.
+    # Same rules as check_user in lib.sh: home under /home/ and not UID 0.
+    for username in $(ls /var/lib/systemd/linger 2>/dev/null); do
+        IFS=: read -r _ _ uid _ _ home _ < <(getent passwd "$username") ||
+            continue
+        if [[ "$home" == /home/?* && "$uid" -ne 0 ]]; then
+            echo "$username"
+        fi
+    done
 
 # Add a new user to the system and set them up for use with podman, either with the example containers or from a template git repository
 [arg("branch", long, help="The git branch, tag or commit of the template to check out")]

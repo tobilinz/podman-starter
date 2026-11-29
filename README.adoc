@@ -95,6 +95,11 @@ file ownership the same across machines.
 
 As the root user, run `just userdel <username>`.
 
+=== Listing Users
+
+As the root user, run `just userls` to list the users created with
+`just useradd`. Switch to one of them with `just switch <username>`.
+
 === Updating
 
 As the root user, run `just update` to update to the latest version of this
@@ -339,3 +344,32 @@ export DRIVER_FILE := require('protonpass-driver')
 
 in `/usr/local/share/just/secret.just`.
 
+== Additional Information
+
+=== Wireguard Tunnels
+
+One might want to connect multiple servers with each other via a VPN. An
+example use case would be one main Server with a reverse proxy and multiple
+different servers that can be reached through the main server and exposed to the
+internet via a VPN through the main server. The advantage of this approach is 
+that it does not require exposing more than one server to the internet and that
+the VPN handles potential public ip changes.
+
+TODO: Fill out
+
+cat /etc/nftables/wireguard.nft
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy accept;
+    iifname "wg0" ct state established,related accept
+    iifname "wg0" ip6 saddr fd0b:f0ec:20f6::1 tcp dport { 18900 } accept
+    iifname "wg0" drop
+  }
+}
+
+cat /etc/nftables.conf
+include "/etc/nftables/podman.nft"
+include "/etc/nftables/wireguard.nft"
+
+cat /etc/sysctl.d/60-nonlocal-bind.conf
+net.ipv6.ip_nonlocal_bind = 1
