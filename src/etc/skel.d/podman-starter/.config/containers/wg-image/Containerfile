@@ -1,5 +1,6 @@
 FROM docker.io/library/debian:trixie-slim
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends wireguard-tools iproute2 socat \
  && rm -rf /var/lib/apt/lists/*
 COPY entrypoint.sh /entrypoint.sh
