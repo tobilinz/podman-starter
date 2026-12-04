@@ -274,12 +274,36 @@ just module lock
 
 This command prevents any additional modules from loading while the container is running.
 
+=== Choosing the Secrets Driver
+
+`just secret` stores secrets with the first of these drivers that exists:
+
+. `~/.local/bin/secrets-driver`: a link for one user
+. `/usr/local/bin/secrets-driver`: a link for all users, created by root
+. `/usr/local/bin/bws-driver`: the default
+
+To switch a user to Proton Pass CLI, run as that user:
+
+[source,sh]
+----
+mkdir -p ~/.local/bin
+ln -sf /usr/local/bin/protonpass-driver ~/.local/bin/secrets-driver
+----
+
+To switch all users without a link of their own, run as root:
+
+[source,sh]
+----
+ln -sf /usr/local/bin/protonpass-driver /usr/local/bin/secrets-driver
+----
+
+Each secret keeps the driver it was created with, so changing a link only
+affects secrets created afterwards. A link that points nowhere is an error,
+not a fallback to the next driver.
+
 === Bitwarden Secrets Manager (BWS)
 
-BWS is the default for managing podman secrets with just.
-
-To make use of the BWS Podman driver, you have to put login information to
-access Bitwarden in a KEY=VALUE file.
+To use BWS, put login information to access Bitwarden in a KEY=VALUE file.
 
 [source,env]
 ----
@@ -297,8 +321,9 @@ user-specific bws-vars files instead of one global one.
 
 === Proton Pass CLI
 
-To make use of the Proton Pass CLI driver, you have to put login information to
-access Proton Pass CLI in a KEY=VALUE file.
+To use Proton Pass CLI, link it as the secrets driver (see
+<<_choosing_the_secrets_driver>>) and put login information to access Proton
+Pass CLI in a KEY=VALUE file.
 
 [source,env]
 ----
@@ -330,24 +355,6 @@ pass-cli pat access grant --pat-name "<server name>" --vault-name "<vault>" \
 
 Note: Creating a token through the web interface won't work because the web
 interface can only issue read-only tokens.
-
-==== Setting Proton Pass CLI as the Podman Secrets Driver
-
-BWS is the default podman secrets driver, so you have to change this line to
-make proton pass cli the new default:
-
-[source,just]
-----
-export DRIVER_FILE := require('bws-driver')
-----
-
-to:
-[source,just]
-----
-export DRIVER_FILE := require('protonpass-driver')
-----
-
-in `/usr/local/share/just/secret.just`.
 
 == Additional Information
 

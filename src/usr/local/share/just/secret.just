@@ -1,6 +1,17 @@
 import 'shared.just'
 
-export DRIVER_FILE := require('bws-driver')
+user_driver := executable_directory() / 'secrets-driver'
+system_driver := '/usr/local/bin/secrets-driver'
+# MAke canonicalize fail on broken links as well
+linked := 'test -e "$1" || test -L "$1" && echo true || echo false'
+
+export DRIVER_FILE := canonicalize(if shell(linked, user_driver) == 'true' {
+    user_driver
+} else if shell(linked, system_driver) == 'true' {
+    system_driver
+} else {
+    require('bws-driver')
+})
 export SECRETS_FILE := CONTAINERS / 'secrets'
 
 this := quote(just_executable()) + " -f " + quote(source_file())
@@ -179,6 +190,33 @@ set_direct $name $local="false" $pull="false":
     if [[ "$local" == 'true' ]]; then
         driver_args=(--driver=file)
     else
+        # The driver checks this too, but podman hides its error behind
+        # 'exit status 125'
+        vars="${DRIVER_FILE##*/}"
+        vars="${vars%-driver}-vars"
+        user_vars="${XDG_CONFIG_HOME:-$HOME/.config}/$vars"
+        system_vars="/etc/unsafe_$vars"
+        if [[ -f "$user_vars" ]]; then
+            vars_file="$user_vars"
+            mode="$(stat -L -c '%a' -- "$vars_file")"
+            if (( 8#$mode & 8#7177 )); then
+                printf "Error: '%s' has mode %04o, at most 0600 is allowed.\n" \
+                    "$vars_file" "$((8#$mode))" >&2
+                echo "Fix it with 'chmod 600 $vars_file'." >&2
+                exit 1
+            fi
+        elif [[ -f "$system_vars" ]]; then
+            vars_file="$system_vars"
+        else
+            echo "Error: $DRIVER_FILE needs a credentials file at" \
+                "'$user_vars' or '$system_vars'. See the README." >&2
+            exit 1
+        fi
+        if [[ ! -r "$vars_file" ]]; then
+            echo "Error: $USER cannot read '$vars_file'." >&2
+            exit 1
+        fi
+
         opts="list=$DRIVER_FILE list,lookup=$DRIVER_FILE lookup"
         opts+=",store=$DRIVER_FILE store,delete=$DRIVER_FILE delete"
         driver_args=(--driver=shell --driver-opts="$opts")
