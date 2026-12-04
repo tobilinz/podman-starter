@@ -360,7 +360,11 @@ IP address or a DNS name.
 
 ==== Preparation
 
-Generate a ULA for the tunnel:
+On both servers, uncomment `wireguard` in
+`/etc/modules-load.d/podman-starter.conf` and reboot. Module loading may be
+frozen until then.
+
+===== Generate a ULA for the tunnel
 
 [source,sh]
 ----
@@ -370,16 +374,19 @@ od -An -N5 -tx1 /dev/urandom | awk '{printf "fd%s:%s%s:%s%s\n",$1,$2,$3,$4,$5}'
 The files use `fdAB:CDEF:0123` as a placeholder for it, `::X` for the main
 server and `::Y` for the child. Replace them, with `X` and `Y` as hex digits.
 
-Generate a key pair for each server (execute on your local machine):
+===== Generate a key pair for each server (execute on your local machine)
 
 [source,sh]
 ----
 sh -c 'k=$(wg genkey); echo "private: $k"; echo "public:  $(echo "$k" | wg pubkey)"'
 ----
 
-On both servers, uncomment `wireguard` in
-`/etc/modules-load.d/podman-starter.conf` and reboot. Module loading may be
-frozen until then.
+===== Generate one pre-shared key (PSK) (execute on your local machine)
+
+[source,sh]
+----
+wg genpsk
+----
 
 ==== Main Server
 
@@ -389,8 +396,9 @@ As a user created from the default skeleton:
   `wireguard.container`. Uncomment `WantedBy=` to start it on boot.
 . Replace the placeholders in `.config/containers/wg/wg0.conf` and in
   `FORWARDS` of `wireguard.container`. The example forwards port `18900`.
-. Run `just secret init wg0_key` with the main server's private key and
-  `just secret init wg0_peer.pub` with the child's public key.
+. Run `just secret init wg0_key` with the main server's private key,
+  `just secret init wg0_peer.pub` with the child's public key and
+  `just secret init wg0_psk` with the PSK.
 . Run `just quadlet start wireguard`.
 
 Unblock port `51821/udp` in your firewall. It is not `51820` (that one stays
@@ -428,6 +436,7 @@ Address = fdAB:CDEF:0123::Y/64
 PublicKey = <main server public key>
 # Brackets only for IPv6 addresses
 Endpoint = [<main server public IP or DNS name>]:51821
+PresharedKey = <PSK>
 AllowedIPs = fdAB:CDEF:0123::X/128
 PersistentKeepalive = 25
 ----

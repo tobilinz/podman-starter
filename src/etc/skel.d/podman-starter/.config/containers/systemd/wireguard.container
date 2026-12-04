@@ -16,6 +16,7 @@ Environment="FORWARDS=18900=[fdAB:CDEF:0123::Y]:18900"
 
 Secret=wg0_key,type=mount,target=/run/secrets/wg0.key,mode=0400
 Secret=wg0_peer.pub,type=mount,target=/run/secrets/wg0-peer.pub,mode=0400
+Secret=wg0_psk,type=mount,target=/run/secrets/wg0.psk,mode=0400
 
 ReadOnly=true
 NoNewPrivileges=true

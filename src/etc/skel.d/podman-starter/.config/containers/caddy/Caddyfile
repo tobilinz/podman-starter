@@ -2,11 +2,13 @@
   http_port 7000
   https_port 7001
   email {$ACME_EMAIL}
+  key_type p384
 }
 
 (base) {
   tls {
     protocols tls1.3
+    curves x25519mlkem768
   }
   header Alt-Svc `h3=":443"; ma=2592000`
 }
