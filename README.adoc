@@ -435,6 +435,7 @@ Each container needs its own `wg0.conf`, secrets, UDP port and forward ports.
 ----
 [Interface]
 PrivateKey = <child private key>
+MTU = 1412
 Address = fdAB:CDEF:0123::Y/64
 
 [Peer]
