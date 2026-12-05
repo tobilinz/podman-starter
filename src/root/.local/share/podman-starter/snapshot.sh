@@ -385,29 +385,68 @@ block timedatectl show -p Timezone -p NTP -p NTPSynchronized
 
 mapfile -t users < <(ls /var/lib/systemd/linger 2>/dev/null)
 
-# wg_report <wg command...>: interfaces, peer counts and listen ports, without
-# keys and endpoints
+# wg_report <wg command...>: interfaces, peer counts and listen ports, and per
+# peer the address family and port of its endpoint and the age of the last
+# handshake. Keys and endpoint addresses are left out.
 wg_report() {
-    local i
+    local i n peer endpoint port family when now
+    now="$(date +%s)"
     for i in $("$@" show interfaces 2>/dev/null); do
         printf '%s: %s peers, listen port %s\n' "$i" \
             "$("$@" show "$i" peers 2>/dev/null | wc -l)" \
             "$("$@" show "$i" listen-port 2>/dev/null)"
+        n=0
+        while read -r peer endpoint; do
+            n=$((n + 1))
+            case "$endpoint" in
+                '(none)'|'') family=none port=- ;;
+                \[*) family=IPv6 port="${endpoint##*:}" ;;
+                *) family=IPv4 port="${endpoint##*:}" ;;
+            esac
+            when="$("$@" show "$i" latest-handshakes 2>/dev/null |
+                awk -v p="$peer" '$1 == p { print $2 }')"
+            if [[ "$when" =~ ^[1-9][0-9]*$ ]]; then
+                when="$((now - when)) s ago"
+            else
+                when=never
+            fi
+            printf '  peer %s: endpoint %s port %s, last handshake %s\n' \
+                "$n" "$family" "$port" "$when"
+        done < <("$@" show "$i" endpoints 2>/dev/null)
+    done
+}
+
+# wg_path_mtu: for each host WireGuard peer endpoint, the path MTU the kernel
+# has learned for it (shown by "ip route get" only after a "packet too big").
+# The address itself is left out.
+wg_path_mtu() {
+    local i peer endpoint addr mtu
+    for i in $(wg show interfaces 2>/dev/null); do
+        while read -r peer endpoint; do
+            [[ "$endpoint" == '(none)' || -z "$endpoint" ]] && continue
+            addr="${endpoint%:*}"
+            addr="${addr#[}"
+            addr="${addr%]}"
+            mtu="$(ip route get "$addr" 2>/dev/null | grep -o 'mtu [0-9]*')"
+            printf '%s: route to endpoint %s\n' "$i" "${mtu:-has no learned MTU}"
+        done < <(wg show "$i" endpoints 2>/dev/null)
     done
 }
 
 section 'WireGuard'
 printf -- '- Module loaded on host: %s\n\n' \
     "$(grep -q '^wireguard ' /proc/modules 2>/dev/null && echo yes || echo no)"
-printf 'Host interfaces (keys and endpoints left out):\n'
+printf 'Host interfaces (keys and endpoint addresses left out):\n'
 if have wg; then
+    block sh -c 'ip -o link show type wireguard | awk "{ print \$2, \$4, \$5 }"'
     block wg_report wg
+    block wg_path_mtu
 else
     printf 'wg not installed on the host.\n\n'
 fi
 # A main server runs its tunnel in a container. Only containers with a
 # WireGuard interface in their network namespace are asked, with their own wg.
-printf 'Container interfaces (keys and endpoints left out):\n'
+printf 'Container interfaces (keys and endpoint addresses left out):\n'
 if have nsenter && have ip; then
     printf '```\n'
     found=0
@@ -419,10 +458,11 @@ if have nsenter && have ip; then
                 continue
             [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
             # Joins only the network namespace, so this is the host's ip
-            [[ -n "$(nsenter -t "$pid" -n ip -o link show type wireguard 2>/dev/null)" ]] ||
-                continue
+            links="$(nsenter -t "$pid" -n ip -o link show type wireguard 2>/dev/null)"
+            [[ -n "$links" ]] || continue
             found=1
             printf '%s/%s:\n' "$u" "$name"
+            awk '{ print "  " $2, $4, $5 }' <<<"$links"
             report="$(wg_report as_user "$u" podman exec "$c" wg)"
             printf '%s\n' "${report:-WireGuard interface found, but wg failed in the container}" |
                 sed -e 's/```/` ` `/g' -e 's/^/  /'
