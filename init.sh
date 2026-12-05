@@ -131,13 +131,13 @@ install_binary \
 # Install Proton Pass CLI
 #
 # See https://github.com/protonpass/pass-cli/releases
-pass_url='https://github.com/protonpass/pass-cli/releases/download/2.7.1'
+pass_url='https://github.com/protonpass/pass-cli/releases/download/2.8.1'
 case "$ARCH" in
   amd64)
-    pass_sha='3e9520fe79ab4698e03905c8bf0fff4889b3028975e832a5f801a9c82008b612'
+    pass_sha='d7589cee24326cb8cf839636e979afcfcbbe6518ac6c8d5d903ec613104b1bfe'
     ;;
   arm64)
-    pass_sha='43616b8c38b44dae702679b376726889a1f9dc767cf86932b29b03d89a93b283'
+    pass_sha='b60f6c9dc65fe4a2ce3fab3b0cddf1832d902e3422d554f55549df4e1fe88a56'
     ;;
 esac
 install_binary \
