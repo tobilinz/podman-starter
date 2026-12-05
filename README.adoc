@@ -44,12 +44,12 @@ password login impossible.
 The server will restart when the script finishes. To disable this, set
 REBOOT="false"
 
-Finally `infocmp -x xterm-ghostty | ssh -p 2222 USER@YOUR_ACTUAL_IPV6 "tic -x -"` on your local computer.
+Finally `infocmp -x xterm-ghostty | ssh -p 2222 root@YOUR_ACTUAL_IPV6 "tic -x -"` on your local computer.
 
 == Usage
 
-After Installation, ssh will only be accessible on port `2222`. To connect to
-the server, use `ssh username@remote_host -p 2222`.
+After Installation, ssh will only be accessible on port `2222` and only for
+root. To connect to the server, use `ssh root@remote_host -p 2222`.
 
 The built-in firewall already allows port `2222/tcp`. If your hosting provider
 has a firewall of its own, unblock the port there too.
