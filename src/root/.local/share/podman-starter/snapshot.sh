@@ -277,7 +277,7 @@ printf '```\n'
 section 'SSH (effective settings)'
 block sh -c "sshd -T 2>/dev/null | grep -E '^(port|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|maxauthtries|x11forwarding|allowagentforwarding|allowtcpforwarding|ciphers|macs|kexalgorithms) '"
 printf 'Recovery sshd:\n'
-block sh -c "sshd -T -f /etc/ssh/recovery/sshd_config 2>/dev/null | grep -E '^(port|allowusers|permitrootlogin|passwordauthentication|maxauthtries) '"
+block sh -c "sshd -T -f /etc/ssh/recovery/sshd_config 2>/dev/null | grep -E '^(port|allowusers|permitrootlogin|passwordauthentication|maxauthtries|kexalgorithms) '"
 printf 'OpenSSH version:\n'
 block sh -c "ssh -V 2>&1"
 printf 'Drop-ins in /etc/ssh/sshd_config.d (read in this order, first value wins):\n'

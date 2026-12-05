@@ -356,22 +356,20 @@ pass-cli pat access grant --pat-name "<server name>" --vault-name "<vault>" \
 Note: Creating a token through the web interface won't work because the web
 interface can only issue read-only tokens.
 
-== Additional Information
-
-=== Wireguard Tunnels
+== Wireguard Tunnels
 
 A main server with a reverse proxy can expose services of child servers through
 a WireGuard tunnel. Only the main server has to be reachable from the internet,
 and children may change their public IP address. The main server needs a fixed
 IP address or a DNS name.
 
-==== Preparation
+=== Preparation
 
 On both servers, uncomment `wireguard` in
 `/etc/modules-load.d/podman-starter.conf` and reboot. Module loading may be
 frozen until then.
 
-===== Generate a ULA for the tunnel
+==== Generate a ULA for the tunnel
 
 [source,sh]
 ----
@@ -381,21 +379,21 @@ od -An -N5 -tx1 /dev/urandom | awk '{printf "fd%s:%s%s:%s%s\n",$1,$2,$3,$4,$5}'
 The files use `fdAB:CDEF:0123` as a placeholder for it, `::X` for the main
 server and `::Y` for the child. Replace them, with `X` and `Y` as hex digits.
 
-===== Generate a key pair for each server (execute on your local machine)
+==== Generate a key pair for each server (execute on your local machine)
 
 [source,sh]
 ----
 sh -c 'k=$(wg genkey); echo "private: $k"; echo "public:  $(echo "$k" | wg pubkey)"'
 ----
 
-===== Generate one pre-shared key (PSK) (execute on your local machine)
+==== Generate one pre-shared key (PSK) (execute on your local machine)
 
 [source,sh]
 ----
 wg genpsk
 ----
 
-==== Main Server
+=== Main Server
 
 As a user created from the default skeleton:
 
@@ -419,7 +417,7 @@ Alternatively, run one WireGuard container per child. In a single container,
 every child can reach the other children's services through the forwards.
 Each container needs its own `wg0.conf`, secrets, UDP port and forward ports.
 
-==== Child Servers
+=== Child Servers
 
 . Run `apt install --no-install-recommends wireguard-tools`.
 . Uncomment the WireGuard lines in `/etc/nftables.conf`,
