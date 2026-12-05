@@ -1,0 +1,42 @@
+#!/usr/sbin/nft -f
+
+table inet firewall {}
+delete table inet firewall
+
+table inet firewall {
+
+    set tcp_ports {
+        type inet_service
+        flags interval
+        elements = { 2222, 2223 }
+    }
+    set udp_ports {
+        type inet_service
+        flags interval
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Replies to connections the server opened itself
+        ct state vmap { established : accept, related : accept, invalid : drop }
+
+        # Local traffic (host, pasta, containers talking to the host)
+        iifname "lo" accept
+
+        # Connections that arrived through a redirect in podman.nft
+        ct status dnat accept
+
+        # Ping, path MTU discovery and, for IPv6, neighbor discovery and
+        # router advertisements. IPv6 stops working without the latter.
+        meta l4proto { icmp, ipv6-icmp } accept
+
+        # DHCPv6 replies.
+        ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+
+        tcp dport @tcp_ports accept
+        udp dport @udp_ports accept
+    }
+}
+
+include "/etc/nftables/firewall.d/*.nft"

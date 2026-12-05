@@ -13,13 +13,6 @@ table inet podman {
         type inet_service : inet_service
     }
 
-    # Ports blocked from outside unless reached via a redirect
-    set blocked_ports {
-        type inet_service
-        flags interval
-        elements = { 7000-9999 }
-    }
-
     chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
 
@@ -32,22 +25,6 @@ table inet podman {
 
         fib daddr type local redirect to :tcp dport map @tcp_redirect
         fib daddr type local redirect to :udp dport map @udp_redirect
-    }
-
-    chain input {
-        type filter hook input priority filter; policy accept;
-
-        # Replies to connections the server opened itself
-        ct state established,related accept
-
-        # Local traffic (host, pasta, containers talking to the host)
-        iifname "lo" accept
-
-        # Connections that arrived through a redirect
-        ct status dnat accept
-
-        # Everything else aimed at the range
-        meta l4proto { tcp, udp } th dport @blocked_ports drop
     }
 }
 

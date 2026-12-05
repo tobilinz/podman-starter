@@ -12,6 +12,7 @@ Rootless podman template with IPv6 and IPv4 support for amd64 and arm64.
   (whoami)
 - bitwarden and proton pass secrets driver
 - secrets generator
+- nftables firewall that blocks incoming connections by default
 - kernel module minimization with an audit command and an optional hard freeze
 - automatic Debian and security updates with unattended-upgrades
 - text-based read-only server snapshot for security reviews
@@ -50,7 +51,8 @@ Finally `infocmp -x xterm-ghostty | ssh -p 2222 USER@YOUR_ACTUAL_IPV6 "tic -x -"
 After Installation, ssh will only be accessible on port `2222`. To connect to
 the server, use `ssh username@remote_host -p 2222`.
 
-Don't forget to unblock port `2222/tcp` from your firewall.
+The built-in firewall already allows port `2222/tcp`. If your hosting provider
+has a firewall of its own, unblock the port there too.
 
 === Recovery User
 
@@ -67,16 +69,82 @@ On on initialization the root ssh keys are copied to the recovery user.
 The recovery user has its own sshd, `ssh-recovery.service`, with its own
 configuration `/etc/ssh/recovery/sshd_config` and host key. It ignores
 `/etc/ssh/sshd_config` and `/etc/ssh/sshd_config.d/`, and only the recovery
-user can log in to it. Unblock port `2223/tcp` from your firewall too.
+user can log in to it. The built-in firewall allows port `2223/tcp`, unblock
+it in your provider's firewall too.
 
 === Networking
 
 Everything internal (container networks, DNS, `host.containers.internal`, published ports) only uses
 IPv6 addresses from the ULA generated during installation.
 
-The built-in nftables firewall denies all ingoing traffic in the port range
-[7000;9999] to prevent anyone form the outside from talking to the containers on
-this host by default.
+=== Firewall
+
+The nftables firewall in `/etc/nftables/firewall.nft` drops every incoming
+connection except:
+
+- SSH on `2222/tcp` and the recovery SSH on `2223/tcp`
+- ICMP and ICMPv6 (ping, path MTU discovery, IPv6 neighbor discovery and
+  router advertisements)
+- DHCPv6 replies
+- replies to connections the server opened itself
+- local traffic on `lo`, which includes containers talking to the host
+- connections redirected to a container port by `/etc/nftables/podman.nft`
+
+Ports published by containers stay closed to the outside unless you open or
+redirect them. Outgoing connections are not restricted.
+
+==== Opening Ports
+
+Put a drop-in in `/etc/nftables/firewall.d/`, for example
+`/etc/nftables/firewall.d/web.nft`:
+
+[source,nft]
+----
+add element inet firewall tcp_ports { 80, 443 }
+add element inet firewall udp_ports { 443 }
+----
+
+Ranges work too, like `{ 60000-61000 }`. Then check the configuration and
+load it:
+
+[source,sh]
+----
+nft -c -f /etc/nftables.conf
+systemctl restart nftables
+----
+
+Do not skip the check: `systemctl restart nftables` first removes all rules,
+so a configuration that fails to load leaves the server without a firewall.
+Open SSH sessions survive the restart.
+
+To open a port only for some addresses, add a rule to the `input` chain
+instead:
+
+[source,nft]
+----
+add rule inet firewall input ip6 saddr 2001:db8::/64 tcp dport 9100 accept
+----
+
+If you change the SSH ports in the `sshd` configuration, change them in
+`/etc/nftables/firewall.nft` as well.
+
+==== Forwarding Ports to Containers
+
+Containers publish their ports on internal host ports, by convention in the
+range 7000 to 9999. To make one reachable from the outside on another port,
+publish it on all addresses (not only `[::1]` like the whoami example) and add
+a redirect to `/etc/nftables/podman.d/`, for example
+`/etc/nftables/podman.d/web.nft`:
+
+[source,nft]
+----
+add element inet podman tcp_redirect { 80 : 7000, 443 : 7001 }
+add element inet podman udp_redirect { 443 : 7001 }
+----
+
+Redirected connections pass the firewall without a `firewall.d/` entry, while
+the internal ports themselves stay closed. Check and restart nftables as
+above.
 
 === Creating New Users
 
