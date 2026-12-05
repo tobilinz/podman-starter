@@ -9,9 +9,6 @@ mod secret '/usr/local/share/just/secret.just'
 # Manage SystemD files for Podman quadlets for the current user.
 mod quadlet '/usr/local/share/just/quadlet.just'
 
-# Caddy container utilities
-mod caddy '.local/share/just/caddy.just'
-
 this := quote(just_executable()) + " -f " + quote(source_file())
 
 # List all commands

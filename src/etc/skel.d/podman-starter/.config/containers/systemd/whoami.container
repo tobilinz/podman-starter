@@ -1,10 +1,25 @@
+[Unit]
+Description=Some descriptive description
+# Limits the server to three restarts every thirty seconds if it crashes
+StartLimitBurst=3
+StartLimitIntervalSec=30s
+
 [Container]
+
+# ---- Basics ----
+
+# Image link to pull. Full URL is always required.
 Image=docker.io/traefik/whoami
 AutoUpdate=registry
+
+# ---- Networking ----
+
 PublishPort=[::1]:9000:80
 # Network access isn't strictly necessary, but otherwise it will use the guest
 # address defined for pasta instead which might be confusing
 Network=whoami.network
+
+# ---- Security ----
 
 ReadOnly=true
 NoNewPrivileges=true
@@ -13,7 +28,29 @@ AddCapability=NET_BIND_SERVICE
 User=65534
 Group=65534
 
+# ---- Data ----
+
+# Volumes can be defined as links to user files
+# Volume=%h/.config/containers/somedir:/etc/containerdir:ro,Z
+
+# Volumes can also be defined in this "isolated" way (They are stored in a
+# different volumes directory on the host).
+# Volume=whoami-data.volume:/containerdir:Z
+
+# These environment variables would be available in the container.
+# EnvironmentFile=%h/.config/containers/env
+
+# This secret would be available in the container as an environment variable
+# with the name "DATABASE_KEY"
+# Secret=database-key,type=env,target=DATABASE_KEY
+
 [Service]
+
+# Restart policy
+Restart=on-failure
+RestartSec=5s
+
+# Limit Resources
 MemoryMax=64M
 CPUQuota=10%
 TasksMax=32
